@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8">
+<title>びわ湖観察記</title>
+<meta name="claude:search" content="琵琶湖の生き物を観察して図鑑を集めるブラウザゲーム。湖の断面を南湖から湖北まで移動し、季節と時間を変えながら水鳥、魚、貝、船や名所を撮影し、採水して顕微鏡でプランクトンも探す。天気も変えられ、決定的瞬間の写真をアルバムに残せる。青緑の湖を描いた横から見たイラスト画面。A Lake Biwa nature observation and photo collecting game, similar to a creature encyclopedia or wildlife photography game.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700;900&display=swap">
+<style>
+:root{color-scheme:light;--deep:#083f4b;--deep2:#0d5562;--paper:#fff;--ink:#0c2c33;--red:#d3322a;--sun:#ffd766;--mist:#dcefee}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--deep);color:var(--ink);font:500 16px/1.55 "Zen Maru Gothic","Hiragino Maru Gothic ProN","Yu Gothic",sans-serif;overflow:hidden;display:flex;flex-direction:column}
+button{font:inherit;font-weight:700;color:inherit;border:0;border-radius:12px;min-height:44px;padding:0 14px;cursor:pointer;background:var(--paper);touch-action:manipulation}
+button:focus-visible,canvas:focus-visible{outline:3px solid var(--sun);outline-offset:-3px}
+#stage{position:relative;flex:1;min-height:0;overflow:hidden}
+#view{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+#top{position:absolute;inset:12px 16px auto;display:flex;gap:10px;align-items:flex-start;justify-content:space-between;pointer-events:none}
+#top>*{pointer-events:auto}
+#card{background:var(--paper);border-radius:14px;padding:8px 14px 10px;max-width:400px;pointer-events:none}
+h1{font-size:21px;line-height:1.2;margin:0;font-weight:900}
+#quest{margin:0;padding:2px 0 0;font-size:14px;line-height:1.45;font-weight:500;text-align:left;background:none;min-height:28px;border-radius:4px;pointer-events:auto}#quest:focus-visible{outline-color:var(--red)}
+#btns{display:flex;gap:8px;flex:none;flex-wrap:wrap;justify-content:flex-end}#tele[aria-pressed=true]{background:var(--sun)}#tele[hidden]{display:none}
+#book{background:var(--red);color:#fff}
+#snd{width:44px;padding:0;display:grid;place-items:center}
+#msg{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:22px;padding:8px 18px;font-size:15px;font-weight:700;width:max-content;max-width:min(560px,calc(100% - 24px));pointer-events:none;text-align:center}
+#msg:empty{display:none}
+#photo{position:absolute;right:16px;bottom:16px;width:min(290px,calc(100% - 32px));height:auto;padding:10px 10px 12px;border-radius:4px;text-align:left;font-weight:500;box-shadow:0 8px 0 #0002;rotate:-1.5deg;display:block}
+#photo[hidden]{display:none}
+#photo canvas{width:100%;display:block;aspect-ratio:3/2;background:var(--mist)}
+#photo b{display:block;font-size:19px;line-height:1.3;margin-top:8px}
+#photo span{display:block;font-size:14px;line-height:1.45}
+.stars{color:var(--red);font-size:18px;letter-spacing:2px;font-weight:700}
+#dock{background:var(--deep);color:#fff;padding:10px 16px max(12px,env(safe-area-inset-bottom,0px));display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px 14px;align-items:center}
+#map{width:100%;height:72px;display:block;border-radius:12px;cursor:pointer;touch-action:none}
+.seg{display:flex;background:var(--deep2);border-radius:12px;padding:3px}
+.seg button{background:none;color:#fff;min-width:44px;padding:0 8px;border-radius:10px}
+.seg button[aria-pressed=true]{background:#fff;color:var(--ink)}
+#segs{display:grid;gap:6px}
+#water{min-height:72px;background:var(--sun);color:var(--ink);display:flex;align-items:center;gap:8px;line-height:1.25}
+#water svg{flex:none}
+dialog{border:0;padding:0;width:min(1040px,100%);max-width:100%;height:100%;max-height:min(860px,100%);background:var(--mist);color:var(--ink);border-radius:18px;overflow:hidden}
+dialog[open]{display:flex;flex-direction:column}
+dialog::backdrop{background:#062e38cc}
+#dh{background:var(--deep);color:#fff;padding:14px 18px;display:flex;gap:12px;align-items:center;justify-content:space-between}
+#dh h2{margin:0;font-size:24px;line-height:1.2;font-weight:900}#dh p{margin:0;font-size:14px}
+#dh button{color:var(--ink);flex:none}
+#tabs{display:flex;gap:6px;padding:12px 18px 4px;overflow-x:auto;flex:none}
+#tabs button{flex:none;background:none}#tabs button[aria-pressed=true]{background:var(--deep);color:#fff}
+#body{overflow-y:auto;padding:10px 18px 20px;flex:1}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(142px,1fr));gap:12px}
+#grid button{padding:0 0 10px;text-align:center;overflow:hidden;line-height:1.35;font-size:15px;display:flex;flex-direction:column;justify-content:flex-start;align-items:center;min-height:150px}
+#grid canvas{width:100%;aspect-ratio:3/2;display:block;margin-bottom:6px}
+#grid small{display:block;font-size:13px;font-weight:500;padding:0 8px}
+#det{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:22px;align-items:start}
+#det[hidden],#grid[hidden]{display:none}
+#det canvas{width:100%;aspect-ratio:3/2;border-radius:14px;display:block}
+#det h3{font-size:32px;line-height:1.1;margin:4px 0;font-weight:900}#det i{font-size:15px}
+#det p{margin:10px 0}
+.pol{background:#fff;padding:9px 9px 12px;border-radius:4px;box-shadow:0 4px 0 #0002}.pol img{width:100%;aspect-ratio:3/2;display:block;background:#b9d3d3}.pol b,.pol small{display:block;padding:0;line-height:1.4}.pol b{margin-top:7px}.gold{background:#e9c25a}
+#grid button.pol{padding:9px 9px 12px;text-align:left;align-items:stretch}#grid.alb{grid-template-columns:repeat(auto-fill,minmax(min(230px,100%),1fr));gap:18px}#grid button.pol small{padding:0}
+#note{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(360px,100%),1fr));gap:14px 26px}#note[hidden]{display:none}#note h3{font-size:22px;margin:4px 0 8px;line-height:1.2}#note ul{list-style:none;margin:0;padding:0}#note li{padding:9px 0;border-top:1px solid #0c2c3322;line-height:1.4}#note small{display:block;font-size:14px}#note .ok{color:var(--red);font-weight:700}#note section:last-child{grid-column:1/-1}#note section:last-child ul{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(240px,100%),1fr));gap:0 26px}
+#empty{grid-column:1/-1;font-size:17px;padding:30px 0}
+.tag{display:inline-block;background:var(--deep);color:#fff;border-radius:8px;padding:1px 10px;margin:0 6px 6px 0;font-size:14px;font-weight:700}
+.tag.r{background:var(--red)}
+#foot{margin:20px 0 0;font-size:13px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+#foot p{margin:0;flex:1 1 300px}#wipe{font-size:14px}
+@media(max-width:760px){
+#dock{grid-template-columns:minmax(0,1fr) auto;padding-top:8px;gap:8px}#map{grid-column:1/-1;height:62px}#segs{gap:5px}
+.seg button{flex:1}#water{height:100%;flex-direction:column;justify-content:center;gap:2px;padding:0 16px}
+#det{grid-template-columns:minmax(0,1fr)}h1{font-size:18px}#top{inset:10px 10px auto}#card{padding:7px 12px}#quest{font-size:13px}#book{padding:0 10px}#btns{max-width:166px;gap:6px}#wx,#tele{padding:0 10px}
+dialog{border-radius:0}}
+@media(max-height:560px){#map{height:44px}#dock{padding-block:6px}}
+</style></head><body>
+<main id="stage">
+<canvas id="view" tabindex="0" role="application" aria-label="琵琶湖の観察画面。矢印キーで移動、スペースキーを長押しして離すと中央の生き物を撮影します。"></canvas>
+<div id="top"><div id="card"><h1>びわ湖観察記</h1><button id="quest" aria-label="依頼とノートを開く"></button></div>
+<div id="btns"><button id="snd" aria-label="音を鳴らす" aria-pressed="true"><svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 8v6h4l5 4V4L7 8z" fill="currentColor" stroke-linejoin="round"/><path id="sw" d="M15 8q2 3 0 6M18 5q4 6 0 12"/></svg></button><button id="wx"></button><button id="tele" hidden aria-pressed="false">望遠</button><button id="book">図鑑 <span id="cnt"></span></button></div></div>
+<div id="msg" role="status"></div>
+<button id="photo" hidden><canvas id="pc" width="540" height="360"></canvas><b id="pn"></b><span class="stars" id="ps"></span><span id="pt"></span></button>
+</main>
+<nav id="dock" aria-label="観察の設定">
+<canvas id="map" role="img" aria-label="琵琶湖の断面図。左が南の大津、右が北の湖北。押した場所へ移動します。"></canvas>
+<div id="segs"><div class="seg" id="sea" role="group" aria-label="季節"></div><div class="seg" id="tim" role="group" aria-label="時間"></div></div>
+<button id="water"><svg width="24" height="30" viewBox="0 0 24 30"><path d="M7 2h10M9 2v9L3 24q-1 4 3 4h12q4 0 3-4l-6-13V2" fill="#fff" stroke="#0c2c33" stroke-width="2" stroke-linejoin="round"/><path d="M6 20h12l2 5q0 1.500-2 1.500H6q-2 0-2-1.500z" fill="#2f9c9a"/></svg><span id="wt">採水する</span></button>
+</nav>
+<dialog id="dlg" aria-labelledby="dt"><div id="dh"><div><h2 id="dt">観察図鑑</h2><p id="ds"></p></div><button id="dc">とじる</button></div>
+<div id="tabs"></div><div id="body"><div id="grid"></div><div id="det" hidden></div><div id="note" hidden></div>
+<div id="foot"><p>絵の大きさや位置は、見やすいように実際の縮尺から変えています。季節と時間は出会いやすさの目安です。</p><button id="wipe">記録をすべて消す</button></div></div></dialog>
+<script>
+{
+const $=i=>document.getElementById(i),TAU=Math.PI*2,sin=Math.sin,cos=Math.cos,clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),lerp=(a,b,k)=>a+(b-a)*k;
+const rnd=(a=1,b)=>b===undefined?Math.random()*a:a+Math.random()*(b-a),hash=n=>{const x=sin(n*127.1)*43758.5453;return x-Math.floor(x)};
+const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const paths=new Map();
+// ---- drawing helpers: every subject is drawn facing right, about 100 units long
+const P=(c,f,d,s,w)=>{let p=paths.get(d);if(!p){if(paths.size>4000)paths.clear();paths.set(d,p=new Path2D(d))}if(f){c.fillStyle=f;c.fill(p)}if(s){c.strokeStyle=s;c.lineWidth=w||1;c.stroke(p)}return p};
+const E=(c,f,x,y,rx,ry=rx,a=0)=>{c.fillStyle=f;c.beginPath();c.ellipse(x,y,rx,ry,a,0,TAU);c.fill()};
+const R=(c,f,x,y,w,h)=>{c.fillStyle=f;c.fillRect(x,y,w,h)};
+const L=(c,s,w,...p)=>{c.strokeStyle=s;c.lineWidth=w;c.beginPath();c.moveTo(p[0],p[1]);for(let i=2;i<p.length;i+=2)c.lineTo(p[i],p[i+1]);c.stroke()};
+const G=(c,y0,y1,...cs)=>{const g=c.createLinearGradient(0,y0,0,y1);cs.forEach((k,i)=>g.addColorStop(i/(cs.length-1),k));return g};
+const eye=(c,x,y,r=2.4,k='#fff')=>{E(c,k,x,y,r);E(c,'#111',x+.3,y,r*.6);E(c,'#fff',x+.7,y-.6,r*.2)};
+const say=(c,d,t,x,y,s,f)=>{c.save();c.translate(x,y);c.scale(d,1);c.fillStyle=f;c.font=`900 ${s}px "Zen Maru Gothic",sans-serif`;c.textAlign='center';c.fillText(t,0,0);c.restore()};
+
+// ---- fish
+const fish=o=>(c,t)=>{const h=o.h,w=Math.round(sin(t*(o.beat||7))*8)/2,f=o.fin||o.top,d=o.dorsal||[12,-14,h*.75];c.lineJoin='round';
+ const tl=o.round?`M-32 -4Q-50 ${-9+w} -52 ${w}Q-50 ${9+w} -32 4Z`:`M-31 -3L-52 ${-h*.8-3+w}Q-43 ${w} -52 ${h*.8+3+w}L-31 3Z`;
+ P(c,f,tl);
+ if(o.two){P(c,f,`M18 ${-h*.8}Q14 ${-h*2} 4 ${-h*1.7}L2 ${-h*.8}Z`);P(c,f,`M-2 ${-h*.8}Q-8 ${-h*1.900} -26 ${-h*1.300}L-26 ${-h*.4}Z`)}
+ else if(o.spiny)P(c,f,`M22 ${-h*.8}L16 ${-h*1.45}L10 ${-h*1.32}L6 ${-h*1.55}L0 ${-h*1.250}L-6 ${-h*1.600}Q-18 ${-h*1.650} -24 ${-h*.55}Z`);
+ else P(c,f,`M${d[0]} ${-h*.75}L${d[0]-7} ${-h*.7-d[2]}Q${d[1]-2} ${-h*.7-d[2]*.75} ${d[1]-3} ${-h*.6}Z`);
+ if(o.adipose)P(c,o.top,`M-23 ${-h*.4}q-4 -7 -8 -6l3 8Z`);
+ P(c,f,`M-6 ${h*.75}L-12 ${h*1.400}Q-20 ${h*1.200} -${o.anal||22} ${h*.4}Z`);P(c,f,`M12 ${h*.8}L4 ${h*1.420}L2 ${h*.8}Z`);
+ const b=`M50 ${o.m||1}C38 ${-h*1.05} 4 ${-h*1.32} -34 -4L-34 4C4 ${h*1.300} 38 ${h*1.02} 50 ${o.m||1}Z`,p=P(c,G(c,-h,h,o.top,o.side,o.side,o.belly),b);
+ c.save();c.clip(p);
+ if(o.band)L(c,o.band,h*.3,44,0,-36,0);
+ if(o.bars)for(let i=0;i<o.bars;i++)R(c,o.barc||'#0003',26-i*52/o.bars,-h*1.2,4,h*1.700);
+ if(o.spots)for(let i=0;i<o.spots;i++)E(c,o.spotc||'#2228',lerp(-30,30,hash(i+h)),lerp(-h,h*(o.spotlow||.1),hash(i*3+1)),o.sr||1.300);
+ if(o.pink)R(c,o.pink,-34,-h*.15,68,h*.6);
+ if(o.scale)for(let x=-28;x<26;x+=6)for(let y=-h;y<h;y+=5){c.strokeStyle='#0002';c.lineWidth=.6;c.beginPath();c.arc(x+(y/5&1)*3,y,3,-1.500,1.500);c.stroke()}
+ c.fillStyle='#ffffff30';c.fillRect(-40,-h*.45,100,h*.22);c.restore();
+ L(c,'#0002',.7,24,-1,-32,0);c.strokeStyle='#0004';c.lineWidth=1;c.beginPath();c.arc(25,0,h*.72,-1.100,1.100);c.stroke();
+ if(o.blot)E(c,o.blot,24,-2,3.500,4);
+ P(c,f,`M20 ${h*.3}Q12 ${h*.4+3+w*.5} 7 ${h*.9}Q17 ${h*.85} 20 ${h*.3}Z`);
+ eye(c,37,-h*.27,o.eye||2.400,o.ec);L(c,'#0006',.9,49,(o.m||1)+1,42,(o.m||1)+(o.frown||2));
+ if(o.barb){L(c,o.top,1,46,3,45,8);L(c,o.top,1,43,4,40,9)}};
+const cat=o=>(c,t)=>{const w=Math.round(sin(t*4)*8)/2;P(c,o.fin,`M-6 9Q-26 17 -44 ${8+w}L-54 ${-5+w}Q-50 ${-9+w} -42 ${-5+w}L0 -4Z`);
+ P(c,o.fin,'M14 -10L9 -20Q5 -18 5 -9Z');const b=P(c,G(c,-12,13,o.top,o.side,o.belly),`M50 1Q46 -8 33 -11C12 -15 -14 -9 -46 ${(-3+w*.5).toFixed(0)}L-46 ${(3+w*.5).toFixed(0)}C-18 8 0 15 20 14Q46 13 50 1Z`);
+ c.save();c.clip(b);for(let i=0;i<o.n;i++)E(c,o.sp,lerp(-40,45,hash(i+3)),lerp(-13,6,hash(i*5+2)),1+hash(i)*2.500,1.200);c.restore();
+ P(c,o.fin,'M26 9Q14 14 10 21Q23 20 31 11Z');eye(c,38,o.low?-1:-6,1.800,'#e9d58a');L(c,'#0007',1.200,50,2,36,5);
+ c.strokeStyle=o.top;c.lineWidth=1.400;c.beginPath();c.moveTo(48,-1);c.quadraticCurveTo(62,-12+w,66,2+w);c.moveTo(43,7);c.quadraticCurveTo(48,14,55,14+w*.5);c.stroke()};
+// ---- birds. y=0 is the water line
+const BODY={dab:'M-50 -14C-36 -20 -14 -25 14 -21C30 -20 42 -10 38 0C32 13 -14 17 -34 5Q-44 -2 -50 -14Z',dive:'M-42 -3C-34 -18 -8 -23 14 -20C32 -19 42 -8 38 2C30 16 -20 18 -38 7Z',round:'M-37 -10C-28 -28 2 -28 18 -20C32 -15 40 -6 35 4C26 17 -20 18 -35 3Z',long:'M-52 -11C-34 -25 -4 -25 16 -20C34 -18 44 -6 38 4C28 18 -24 18 -42 4Z'};
+const prey=(c,x,y,a=.5,k=.2)=>{c.save();c.translate(x,y);c.rotate(a);c.scale(k,k);P(c,'#dfe9ea','M50 0C30 -16 -10 -14 -34 -3L-54 -14L-48 0L-54 14L-34 3C-10 14 30 16 50 0Z','#5a7a86',4);E(c,'#111',36,-3,4);c.restore()};
+const duck=q=>(c,t,d,e)=>{const o=e&&e.f&&q.f?{...q,...q.f}:q,mo=e&&e.mo,k=sin(t*5)*5,n=o.neck||0,hx=(o.hx||38)+n*.1,hy=-29-n;L(c,o.foot||'#d9782a',2.400,-4,10,-9+k,21,-15+k,22);L(c,o.foot||'#d9782a',2.400,4,10,-1-k,21,-7-k,22);
+ const flap=(f,x)=>{const w=sin(t*9)*(calm?3:16);c.fillStyle=f;c.beginPath();c.moveTo(18+x,-16);c.quadraticCurveTo(14+x,-52-w,-6+x,-74-w);c.quadraticCurveTo(-22+x,-70-w*.6,-40+x,-52-w*.4);c.quadraticCurveTo(-26+x,-26,-20+x,-12);c.fill();c.strokeStyle='#0002';c.lineWidth=1;for(let i=1;i<5;i++){c.beginPath();c.moveTo(4-i*4+x,-20);c.lineTo(-4-i*7+x,-70+i*4-w*.6);c.stroke()}};
+ if(mo=='flap')flap('#dfe7e6',10);
+ if(o.fluff){for(let i=0;i<4;i++)E(c,o.tail,-33-i%2*4,-12+i*4,7,4,-.4)}else P(c,o.tail||o.body,o.b=='dive'?'M-34 -8L-53 -7L-38 3Z':o.b=='round'?'M-30 -14L-44 -10L-34 0Z':'M-34 -16L-57 -21L-42 -2Z');
+ const p=P(c,G(c,-24,14,o.body,o.body,o.low||o.body),BODY[o.b||'dab']);
+ if(o.flank)P(c,o.flank,'M-32 -2C-22 -13 6 -15 17 -7C12 8 -16 9 -32 -2Z');
+ if(o.mott){c.save();c.clip(p);for(let i=0;i<46;i++)E(c,o.mott,lerp(-46,34,hash(i)),lerp(-22,10,hash(i+70)),3,1.300,.25);c.restore()}
+ if(n){c.strokeStyle=o.neckc||o.head;c.lineWidth=o.nw||10;c.lineCap='round';c.beginPath();c.moveTo(29,-8);c.bezierCurveTo(42,-24,16+n*.1,hy+12,hx-1,hy);c.stroke();c.lineCap='butt'}
+ else P(c,o.neckc||o.head,o.slim?`M20 -15Q26 -22 ${hx-7} -32L${hx+6} -26Q42 -14 35 -6Q26 -5 20 -15Z`:'M20 -15Q27 -24 27 -32L47 -28Q44 -16 38 -6Q28 -4 20 -15Z');
+ if(o.breast)P(c,o.breast,'M20 -20Q38 -18 39 -4Q37 5 28 8Q18 -4 20 -20Z');
+ if(o.ring)L(c,o.ring,2.600,25,-19,42,-17);
+ if(mo=='flap')flap('#fff',0);else if(o.wing){P(c,o.wing,'M-44 -13Q-20 -25 16 -16Q8 -3 -16 -3Q-34 -4 -44 -13Z');c.strokeStyle='#0002';c.lineWidth=1.200;for(let i=0;i<3;i++){c.beginPath();c.moveTo(10-i*13,-14);c.quadraticCurveTo(0-i*13,-5,-14-i*10,-7);c.stroke()}}
+ if(o.spec&&mo!='flap')P(c,o.spec,'M-26 -9L-8 -11L-9 -6L-24 -5Z');
+ if(o.curl){c.strokeStyle='#22252a';c.lineWidth=2.200;c.beginPath();c.moveTo(-44,-17);c.quadraticCurveTo(-52,-28,-44,-28);c.stroke()}
+ E(c,o.head,hx,hy,(o.hr||11)*1.060,(o.hr||11)*.9);if(o.cap)P(c,o.cap,`M${hx-10} ${hy-3}Q${hx-6} ${hy-13} ${hx+5} ${hy-10}L${hx+10} ${hy-3}Q${hx} ${hy-6} ${hx-10} ${hy-3}Z`);
+ if(o.cheek)E(c,o.cheek,hx+3,hy+3,4.500,3.500);if(o.line)L(c,o.line,2,hx-9,hy,hx+9,hy);
+ if(o.tuft)P(c,o.head,`M${hx-6} ${hy-8}Q${hx-19} ${hy-4} ${hx-17} ${hy+8}Q${hx-12} ${hy} ${hx-6} ${hy}Z`);
+ const bl=o.bl||15;P(c,o.bill,o.sharp?`M${hx+8} ${hy-3}L${hx+8+bl} ${hy+2}L${hx+8} ${hy+4}Z`:`M${hx+8} ${hy-4}Q${hx+12} ${hy} ${hx+8+bl} ${hy+1}Q${hx+8+bl} ${hy+5} ${hx+8} ${hy+5}Z`);
+ if(o.tip)P(c,o.tip,`M${hx+4+bl} ${hy}L${hx+8+bl} ${hy+1}Q${hx+8+bl} ${hy+5} ${hx+3+bl} ${hy+5}Z`);if(o.gape)E(c,o.gape,hx+9,hy+2,2,2);if(o.shield)E(c,o.shield,hx+9,hy-3,4,5);
+ if(mo=='catch')prey(c,hx+8+bl,hy+3,1.200,.24);
+ eye(c,hx+3,hy-2,2,o.ec||'#3a2214')};
+const flyer=o=>(c,t,d,e)=>{const dive=e&&e.mo=='hunt',q=calm?.35:1,a=dive?.75:sin(t*o.beat)*q,b=dive?.95:sin(t*o.beat-.7)*q;
+ const wing=(k,f,g,x)=>{const wy=-30*a*k-5,ty=wy-30*b*k;c.fillStyle=f;c.beginPath();c.moveTo(20+x,-5);c.quadraticCurveTo(22+x,wy*.7,12+x,wy);c.quadraticCurveTo(2+x,ty*.8+wy*.2,-20+x,ty);c.lineTo(-24+x,ty*.7+wy*.3);c.quadraticCurveTo(-20+x,wy*.6,-20+x,3);c.closePath();c.fill();
+  c.strokeStyle=g;c.lineWidth=o.big?4:2.600;for(let i=0;i<(o.big?5:3);i++){const u=i/(o.big?5:3);c.beginPath();c.moveTo(lerp(4,-14,u)+x,lerp(wy,ty,.55+u*.2));c.lineTo(lerp(-14,-29,u*.8)+x,lerp(ty,wy,u*.75));c.stroke()}
+  c.strokeStyle='#0002';c.lineWidth=1;for(let i=1;i<4;i++){c.beginPath();c.moveTo(14-i*8+x,-2);c.lineTo(8-i*8+x,wy*.75);c.stroke()}
+  if(o.edge){c.strokeStyle=o.edge;c.lineWidth=5;c.beginPath();c.moveTo(18+x,-6);c.quadraticCurveTo(20+x,wy*.7,12+x,wy);c.stroke()}};
+ wing(1.050,o.wing2,o.far||o.wing2,8);P(c,o.tail,o.big?'M-24 -4L-50 -9L-54 0L-48 8L-24 6Z':'M-24 -3L-47 -6L-46 5L-24 5Z');P(c,G(c,-9,10,o.body,o.belly),o.big?'M-30 0Q-4 -17 36 -8L38 5Q6 17 -30 5Z':'M-30 0Q0 -14 34 -7L36 4Q4 13 -30 2Z');
+ if(o.big){P(c,'#fff','M-18 6Q-8 8 -4 12L-12 17Q-20 12 -18 6Z');L(c,'#e9b32a',3,-10,14,-6,20)}else L(c,'#cc3527',1.500,-12,6,-30,7);
+ E(c,o.head,38,-4,o.big?9:8.500,o.big?8:7.500);wing(1.200,o.wing,o.tipc||o.wing,0);
+ P(c,o.bill,o.big?'M43 -9Q60 -9 56 5Q51 0 43 1Z':'M44 -5L55 -1L44 0Z');eye(c,41,-6,1.800,o.ec||'#fff');if(o.spot)E(c,o.spot,33,-3,2);if(dive&&e.fish)prey(c,-6,24,0,.3)};
+const heron=(c,t,d,e)=>{const b=sin(t)*1.500;L(c,'#7a6a4a',2,-3,18,-3,50);L(c,'#7a6a4a',2,4,18,6,50);P(c,'#73899a','M-32 10Q-14 -14 12 -10Q22 -2 12 12Q-8 24 -38 20Z');P(c,'#4a5d6e','M-38 20Q-20 4 6 8Q-6 22 -38 20Z');
+ c.strokeStyle='#e6ebec';c.lineWidth=6;c.beginPath();c.moveTo(12,-2);c.bezierCurveTo(32,-12,2,-28,17,-42+b);c.stroke();E(c,'#eef2f2',20,-44+b,8,5.500);c.save();c.translate(0,b);P(c,'#1d2a38','M12 -46Q20 -52 27 -46Q16 -44 -4 -38Z');P(c,'#e3a53a','M26 -46L50 -41L26 -41Z');eye(c,23,-45,1.600,'#f5d34a');if(e&&e.mo)prey(c,49,-40,.9+sin(t*12)*.25,.26);c.restore()};
+const warbler=(c,t,d,e)=>{const on=!e||e.mo;L(c,'#6f8a3c',2.500,-14,50,8,-50);P(c,'#8a6f4a','M-6 10L-34 34L-22 6Z');P(c,G(c,-20,18,'#9a7c50','#efe3c4'),'M-22 8Q-14 -18 14 -22Q30 -12 20 6Q4 22 -22 8Z');P(c,'#7a6040','M-22 8Q-12 -10 6 -6Q2 8 -22 8Z');E(c,'#9a7c50',18,-22,11,10);const o=!on?-4:calm?4:3+Math.abs(sin(t*9))*4;if(on&&e)for(let i=0;i<2;i++)say(c,d,'♪',48+i*13,-32-i*12+sin(t*4+i)*3,16,'#d3322a');P(c,'#c9442f',`M25 -26L36 -27L36 ${(-25+o).toFixed(0)}L25 -19Z`);L(c,'#5c4a32',2,25,-26,38,-29);L(c,'#5c4a32',2,25,-19,36,-24+o);eye(c,21,-24,2);L(c,'#6b4c2a',2,2,14,0,20)};
+// ---- others
+const shrimp=(c,t)=>{const w=sin(t*8)*2;c.strokeStyle='#b8674a';c.lineWidth=.9;c.beginPath();c.moveTo(34,-6);c.quadraticCurveTo(58,-22+w,72,-6+w);c.moveTo(34,-4);c.quadraticCurveTo(54,2,70,10+w);c.stroke();for(let i=0;i<5;i++)L(c,'#c98a6caa',1.300,20-i*5,7,24-i*7+w,18);for(let i=0;i<4;i++)L(c,'#c98a6c88',2,-8-i*7,6,-11-i*7+w,13);
+ P(c,'#efc7a5cc','M42 -9L30 -10Q14 -14 -4 -11Q-28 -8 -38 8L-54 6L-47 12L-54 18L-35 14Q-20 6 -4 8Q22 12 32 2Z','#a85f45',.8);for(let i=0;i<6;i++)L(c,'#7c3c2caa',1.500,14-i*9,-12+i*i*.35,10-i*9,7);E(c,'#111',34,-7,2.500)};
+const amphi=(c,t)=>{const w=sin(t*9)*3;for(let i=0;i<7;i++)L(c,'#d9a98a',2,22-i*9,8,18-i*9+w,22);P(c,G(c,-20,14,'#f6d8c4','#e0a88c'),'M40 2Q30 -20 0 -20Q-32 -18 -44 8L-36 10Q-22 0 0 4Q24 14 40 2Z','#a86a50',.8);for(let i=0;i<7;i++)L(c,'#a86a5088',1,24-i*9,-17+Math.abs(i-2)*1.500,22-i*9,6);L(c,'#c98a6c',1.500,38,-2,56,-14+w);L(c,'#c98a6c',1.500,38,0,54,4+w);E(c,'#222',32,-5,2.200)};
+const flat=(c,t)=>{const w=sin(t*2)*3;c.fillStyle=G(c,-10,10,'#d9cbc4','#a99088');c.beginPath();c.moveTo(48,-2);c.bezierCurveTo(30,-16+w,-20,-12-w,-50,0);c.bezierCurveTo(-20,13-w,30,12+w,48,4);c.quadraticCurveTo(52,1,48,-2);c.fill();L(c,'#7b635c88',2.500,30,0,-36,0);for(let i=0;i<8;i++)L(c,'#7b635c55',1,24-i*7,-6,22-i*7,6);E(c,'#222',40,-3,1.500);E(c,'#222',40,4,1.500)};
+const shell=(a,b,l)=>(c)=>{P(c,'#0002','M-50 22Q0 32 50 22L40 16H-40Z');P(c,G(c,-30,24,a,b),l?'M-50 6Q-46 -20 -14 -24L-6 -34L12 -24Q48 -16 50 4Q34 24 -10 24Q-44 22 -50 6Z':'M-44 14Q-36 -24 0 -34Q36 -24 44 14Q20 28 0 27Q-22 28 -44 14Z');for(let i=1;i<6;i++){c.strokeStyle='#0003';c.lineWidth=1.200;c.beginPath();c.ellipse(l?-2:0,-26+i*3,i*(l?9:7),i*8,0,.2,Math.PI-.2);c.stroke()}P(c,'#ffffff55',l?'M-34 -8Q-24 -18 -10 -19Q-24 -12 -30 0Z':'M-28 -4Q-18 -20 -6 -24Q-16 -10 -22 4Z')};
+const turtle=(c,t)=>{const w=sin(t*3)*6;c.fillStyle='#5b7a3c';c.fill(new Path2D(`M18 6Q26 ${18+w} 16 ${28+w}Q8 20 8 8Z`));c.fill(new Path2D(`M-22 6Q-34 ${16-w} -40 ${24-w}Q-26 24 -12 8Z`));P(c,'#5b7a3c','M26 -4Q36 -14 48 -10Q54 -4 48 1Q36 6 26 6Z');P(c,'#d63a28','M34 -8L44 -7L42 -3L33 -4Z');P(c,'#e8d56a','M34 6L48 1L30 7Z');P(c,'#dcc65c','M-34 5Q0 16 30 5Z');P(c,G(c,-26,8,'#6f8442','#3c4d26'),'M-38 6Q-30 -26 0 -26Q26 -24 32 6Z');L(c,'#c9bc5a',1.500,-18,-20,-14,5);L(c,'#c9bc5a',1.500,0,-26,2,6);L(c,'#c9bc5a',1.500,17,-20,18,5);L(c,'#c9bc5a',1.200,-34,-6,29,-6);eye(c,46,-6,1.800,'#e8d56a')};
+const reeds=(c,t)=>{for(let i=0;i<15;i++){const x=-46+i*6.500,h=70+hash(i)*50,s=sin(t*1.200+i)*4,k=sea==3?'#b99a5a':sea==2?'#b3a24e':i%2?'#5f8f3a':'#7ba64a';c.strokeStyle=k;c.lineWidth=2;c.beginPath();c.moveTo(x,50);c.quadraticCurveTo(x,0,x+s,50-h);c.stroke();c.fillStyle=k;for(let j=1;j<4;j++){const y=50-h*j/4.300,d=(i+j)&1?1:-1;c.beginPath();c.moveTo(x,y);c.quadraticCurveTo(x+d*8,y-14,x+d*17+s,y-8);c.quadraticCurveTo(x+d*8,y-7,x,y+3);c.fill()}if(sea>=1)E(c,'#9b7a55',x+s,46-h,2.600,8,.2)}};
+const tape=(c,t)=>{for(let i=0;i<7;i++){const x=-24+i*8,s=sin(t+i)*5;c.strokeStyle=i%2?'#4f9a4a':'#79b85a';c.lineWidth=4;c.beginPath();for(let y=0;y<=70;y+=4){const q=x+s*y/60+sin(y*.23+i)*3.500;y?c.lineTo(q,50-y-i%3*0):c.moveTo(q,50)}c.stroke()}};
+// ---- plankton
+const ringCells=(c,n,r,s,f,horn)=>{for(let i=0;i<n;i++){c.save();c.rotate(i*TAU/n);P(c,f,horn?`M${r-s} ${-s*.95}L${r+s*.3} ${-s*.95}L${r+s*1.500} ${-s*.75}L${r+s*.55} 0L${r+s*1.500} ${s*.75}L${r+s*.3} ${s*.95}L${r-s} ${s*.95}L${r-s*.3} 0Z`:`M${r-s} ${-s*.8}L${r+s*.8} ${-s*.9}L${r+s*.4} 0L${r+s*.8} ${s*.9}L${r-s} ${s*.8}Z`,'#2f6b2a',1);E(c,'#2f7a2c',r,0,s*.25);c.restore()}};
+const pedi=c=>{ringCells(c,15,36,8,'#8cc95c',1);ringCells(c,9,21,7,'#9dd66b');ringCells(c,4,8,6,'#acdf78')};
+const micra=c=>{for(const s of[1,-1]){c.save();c.scale(1,s);for(const[a,l]of[[-1.57,47],[-.95,46],[-.35,47],[-2.19,46],[-2.79,47]]){c.save();c.rotate(a);P(c,'#6fb544',`M4 -9L${l-18} -6L${l} -10L${l-9} 0L${l} 10L${l-18} 6L4 9Z`,'#2e6b2a',1);c.restore()}c.restore()}E(c,'#4c9636',0,-9,15,10);E(c,'#4c9636',0,9,15,10);L(c,'#dff0c0',2,-18,0,18,0)};
+const stau=c=>{for(let i=0;i<3;i++){c.save();c.rotate(i*TAU/3-1.570);P(c,'#7dbb55','M0 -14L18 -7L42 -3L50 -8L46 0L50 8L42 3L18 7L0 14Z','#2e6b2a',1.200);for(let j=0;j<4;j++)E(c,'#2e6b2a',22+j*5,-6+j,1);c.restore()}E(c,'#559d3e',0,0,14);E(c,'#a5d977',-3,-3,5)};
+const urog=(c,t)=>{E(c,'#d9a84a33',0,0,46);for(let i=0;i<110;i++){const a=i*2.399,r=Math.sqrt(i/110)*45;E(c,i%3?'#b47a24':'#d79c3a',cos(a+t*.2)*r,sin(a+t*.2)*r,2.500)}};
+const micro=c=>{P(c,'#a9d18a55','M-46 0Q-44 -30 -16 -26Q0 -46 22 -30Q52 -28 44 2Q52 28 22 26Q4 44 -14 28Q-46 30 -46 0Z');for(let i=0;i<150;i++){const a=i*2.399,r=Math.sqrt(i/150)*(35+7*sin(a*3));E(c,i%2?'#4f9a3a':'#6cb54c',cos(a)*r*1.100,sin(a)*r*.85,2.300)}};
+const anab=(c,t)=>{for(let i=0;i<44;i++){const x=-46+i*2.130,y=sin(i*.55+t*.4)*17;E(c,i%13==6?'#e7efc0':i%17==9?'#2d6d5c':'#58a386',x,y,i%13==6?4.400:3.400)}};
+const steph=c=>{E(c,'#c9a04a',0,0,44);E(c,'#e9cf86',0,0,39);for(let i=0;i<48;i++){const a=i*TAU/48;L(c,'#8a6420',1.200,cos(a)*15,sin(a)*15,cos(a)*39,sin(a)*39);if(i%3==0)L(c,'#8a6420',1.500,cos(a)*43,sin(a)*43,cos(a)*49,sin(a)*49)}for(let i=0;i<6;i++)E(c,'#a5762a',cos(i+.3)*25,sin(i+.3)*25,5);E(c,'#b98a3a',0,0,8)};
+const aula=c=>{for(let i=0;i<6;i++){const x=-49+i*16.500;P(c,'#e2c670',`M${x} -8h15.500v16h-15.500Z`,'#7c5a1c',1.300);L(c,'#7c5a1c',1,x+7.700,-8,x+7.700,8);E(c,'#a9812f',x+4,1,2.500,4);E(c,'#a9812f',x+11.500,-1,2.500,4)}};
+const kera=(c,t)=>{for(let i=-3;i<4;i++)L(c,'#58707a',1.200,32,i*4,42+sin(t*14+i)*3,i*6);P(c,'#cfdca8cc','M-24 -15Q0 -24 26 -16L42 -20L31 -8L40 -3L31 0L40 3L31 8L42 20L26 16Q0 24 -24 15L-50 3L-24 5Z','#5a6a34',1.400);P(c,'','M-18 -12L-4 -5L10 -12M-4 -5V5L10 12M-4 5L-18 12M10 -12L22 -5V5L10 12M22 0H30','#5a6a34',1.200);E(c,'#c8402e',26,0,2.500);E(c,'#7ea04a88',4,0,9,6)};
+const bosm=(c,t)=>{const w=sin(t*8)*4;P(c,'#dce5cbcc','M28 -20Q-2 -40 -30 -14Q-44 8 -28 22L-38 34L-20 28Q10 34 26 8Z','#66784a',1.400);P(c,'','M30 -8Q46 0 40 30','#66784a',4);E(c,'#a6b865',-2,4,13,7,-.5);E(c,'#7a934a',-22,-4,7);E(c,'#111',25,-15,5);L(c,'#66784a',1.500,18,2,24+w,22);L(c,'#66784a',1.500,12,8,14+w,26)};
+const daph=(c,t)=>{const w=sin(t*6)*10;P(c,'#e3e6c6cc','M26 -34Q42 -30 36 -14Q32 0 24 18Q6 42 -20 28L-50 44L-30 18Q-38 -10 -8 -24Q8 -28 26 -34Z','#6d7440',1.400);c.strokeStyle='#8a9a3c';c.lineWidth=6;c.beginPath();c.moveTo(27,-18);c.quadraticCurveTo(24,6,2,18);c.stroke();E(c,'#c7a04a',-15,2,7);E(c,'#c7a04a',-11,-9,6);E(c,'#d2533b',0,-15,4);E(c,'#111',29,-24,4.500);for(let i=0;i<3;i++)L(c,'#6d7440',1.500,18,-20,2,-42-w*.5,-10+i*6,-52-w+i*5)};
+const lept=(c,t,d,e)=>{if(e&&e.mo){c.save();c.translate(40,-17);c.scale(.26,.26);bosm(c,t);c.restore()}const w=sin(t*4)*8;P(c,'#d6e6e8aa','M48 -4Q40 -9 30 -5L6 -8Q-20 -8 -46 -2L-54 -8L-50 2L-54 9L-44 5Q-20 6 6 6L30 5Q44 7 48 -4Z','#55808a',1.200);L(c,'#c9a95a99',3,38,-1,-36,1);E(c,'#111',43,-3,3.500);for(let i=0;i<3;i++){L(c,'#55808a',2,24,-5,6-w*.3,-26-w*.6,-14-w+i*9,-34-w+i*4);L(c,'#55808a',1.300,30-i*5,5,38-i*6,20)}P(c,'#cfe0df99','M4 -7Q-4 -22 -20 -7Z','#55808a',1)};
+const cope=(c,t)=>{const w=sin(t*3)*5;c.strokeStyle='#7e6040';c.lineWidth=1.600;for(const s of[1,-1]){c.beginPath();c.moveTo(32,s*4);c.quadraticCurveTo(30,s*24,-4+w,s*46);c.stroke();for(let i=0;i<4;i++)L(c,'#7e6040',1.300,14-i*7,s*9,4-i*7+w*s*.3,s*17);L(c,'#7e6040',1.300,-42,s*2,-54,s*8)}P(c,'#ecd9b2dd','M42 0Q34 -13 10 -12Q-10 -10 -14 -4L-42 -3V3L-14 4Q-10 10 10 12Q34 13 42 0Z','#7e6040',1.300);for(const x of[20,8,-3])L(c,'#7e604088',1,x,-11,x,11);E(c,'#e0903a99',4,0,16,4);E(c,'#c22f22',36,0,2.800)};
+// ---- boats and places
+const win=()=>tim==3||tim==2?'#ffe08a':'#2d5a68';
+const michigan=(c,t,d=1)=>{P(c,'#7d1f1a','M-40 -1H46L42 5H-38Z');P(c,'#fff','M-42 -6H44Q48 -6 51 -8Q49 -2 46 0H-42Z');R(c,'#c42f28',-42,-1.600,88,1.200);
+ c.save();c.translate(-45,-5);c.rotate(-t*(calm?0:1.200));c.strokeStyle='#c42f28';c.lineWidth=1.200;for(const r of[8.500,5.500]){c.beginPath();c.arc(0,0,r,0,TAU);c.stroke()}for(let i=0;i<10;i++){const a=i*TAU/10;L(c,'#c42f28',.7,0,0,cos(a)*9,sin(a)*9);c.save();c.rotate(a);R(c,'#e2473c',7,-1.300,2.300,2.600);c.restore()}c.restore();
+ for(const[x,y,w]of[[-38,-12,76],[-38,-18.500,70],[-35,-25,60]]){R(c,'#e8efee',x,y,w,6);for(let i=0;i<w/3-1;i++)R(c,win(),x+1.500+i*3,y+1.700,1.900,2.700);R(c,'#fff',x-1.500,y-.8,w+4,1.100);R(c,'#c42f28',x-1.500,y+.2,w+4,.35);for(let i=0;i<=w/6;i++)R(c,'#fff',x+i*6,y,.5,6)}
+ R(c,'#fff',-37,-26.500,65,1.200);R(c,'#fff',14,-32,10,6);R(c,win(),16,-30.700,7,2.500);R(c,'#c42f28',13,-32.900,12,1);
+ for(const x of[4,9]){R(c,'#22282b',x,-45,2.400,19);P(c,'#22282b',`M${x-1} -47L${x} -44.500H${x+2.400}L${x+3.400} -47Z`);R(c,'#e0b04a',x,-42,2.400,.8)}
+ L(c,'#8a8f90',.5,-34,-26,-34,-37);P(c,'#c42f28',`M-34 -37L-43 ${(-36+sin(t*4)).toFixed(1)}L-34 -33Z`);L(c,'#8a8f90',.5,44,-6,44,-17);say(c,d,'MICHIGAN',5,-2.100,3.900,'#1d3f72')};
+const bianca=(c,t,d=1)=>{P(c,'#fff','M-48 -7H38L52 -10Q46 1 40 4H-46Z');P(c,'#1c4f8f','M-47 0H43L40 4H-46Z');P(c,'#f3f7f7','M-44 -7V-14H28L36 -7Z');P(c,'#fff','M-40 -14V-20H18L26 -14Z');P(c,'#e5eeee','M-26 -20V-25H6L14 -20Z');for(let i=0;i<21;i++)R(c,win(),-41+i*3.300,-12,2.300,2.800);for(let i=0;i<16;i++)R(c,win(),-37+i*3.500,-18.400,2.600,2.800);P(c,win(),'M-6 -24H4L9 -21H-6Z');P(c,'#1c4f8f','M-24 -25L-21 -32H-13L-14 -25Z');L(c,'#889',.6,-2,-25,-2,-34);say(c,d,'BIANCA',22,-2,4,'#1c4f8f')};
+const umi=(c,t,d=1)=>{P(c,'#fff','M-48 -8H40L50 -10Q46 0 39 4H-46Z');P(c,'#2a9fc4','M-47 -3Q-10 -7 10 -2T47 -4L39 4H-46Z');P(c,'#ffd34d','M-47 1Q-10 -3 10 2T42 1L39 4H-46Z');R(c,'#f6fafa',-42,-16,70,8);R(c,'#fff',-36,-23,54,7);P(c,'#fff','M4 -23V-29H16L20 -23Z');for(let i=0;i<13;i++)R(c,win(),-39+i*5,-14,3.400,3.400);for(let i=0;i<9;i++)R(c,win(),-33+i*5,-21,3.400,3);R(c,win(),8,-28,9,3);R(c,'#2a9fc4',-28,-31,8,8);for(let i=0;i<6;i++){E(c,'#f2c49b',-30+i*7,-26.500+sin(t*3+i)*.6,1.200);E(c,i%2?'#ffd34d':'#e2473c',-30+i*7,-27.500+sin(t*3+i)*.6,1.300,.7)}say(c,d,'うみのこ',24,-3,4.500,'#1c4f8f')};
+const boat=(c,t)=>{P(c,'#f6f6ef','M-48 -12H30L50 -20Q42 2 34 6H-42Z');P(c,'#2a6ca8','M-47 -5H43L34 6H-42Z');P(c,'#fff','M-18 -12V-34H6L12 -12Z');P(c,'#2d5a68','M-6 -30H4L8 -19H-6Z');L(c,'#8a6a40',2,-36,-12,-36,-44);L(c,'#8a6a40',1.500,-36,-42,-18,-34);E(c,'#e07b2a',-30,-14,6,4);E(c,'#f2c49b',22,-32,4);P(c,'#e2743a','M16 -12L17 -27H27L28 -12Z');P(c,'#f3e2a4','M15 -34Q22 -42 29 -34Z')};
+const bridge=c=>{for(const x of[-40,-26,-12,12,26,40]){const y=-13+x*x*.0045;R(c,'#aebcc0',x-1.200,y,2.400,14-y);R(c,'#8ea0a6',x+.3,y,.9,14-y)}c.strokeStyle='#e9eff0';c.lineWidth=2.600;c.beginPath();c.moveTo(-52,-1);c.quadraticCurveTo(0,-28,52,-1);c.stroke();c.strokeStyle='#7e9298';c.lineWidth=.7;c.beginPath();c.moveTo(-52,.6);c.quadraticCurveTo(0,-26.400,52,.6);c.stroke()};
+const ukimido=c=>{for(let i=0;i<6;i++)R(c,'#5d4a38',-24+i*9.500,-14,2,30);R(c,'#7a5f45',-32,-16,64,3);L(c,'#7a5f45',1,-32,-21,32,-21);for(let i=0;i<9;i++)R(c,'#7a5f45',-32+i*8,-21,1,6);R(c,'#efe6d2',-19,-36,38,20);for(const x of[-19,-7,6,17])R(c,'#5d4a38',x,-36,2,20);P(c,'#6a6f70','M-34 -34Q-14 -40 -3 -58H3Q14 -40 34 -34Q0 -38 -34 -34Z');P(c,'#4f5556','M-34 -34Q0 -38 34 -34L30 -32Q0 -35 -30 -32Z');E(c,'#d6a83a',0,-60,2,3);R(c,'#7a5f45',-50,-15,20,2);R(c,'#5d4a38',-46,-14,1.500,24)};
+const torii=c=>{for(const x of[-28,22]){R(c,'#d1402e',x,-62,7,80);R(c,'#a82e20',x+5,-62,2,80);R(c,'#2f2a28',x-.6,-4,8.200,10);R(c,'#d1402e',x-(x<0?9:-10),-24,4.500,42)}R(c,'#d1402e',-42,-24,28,3.500);R(c,'#d1402e',16,-24,28,3.500);R(c,'#d1402e',-36,-54,73,5);P(c,'#d1402e','M-48 -70Q0 -62 48 -70L45 -62Q0 -57 -45 -62Z');P(c,'#2f2a28','M-50 -74Q0 -65 50 -74L48 -69Q0 -61 -48 -69Z');R(c,'#e0b04a',-4,-62,8,9)};
+const chikubu=(c,t,d,e)=>{P(c,G(c,0,200,'#1a4c4acc','#1a4c4a00'),'M-92 210Q-52 70 -46 0H46Q54 70 96 210Z');P(c,G(c,-40,0,'#5a8a4e','#2f6242'),'M-48 0Q-46 -14 -34 -20Q-28 -40 -10 -36Q0 -44 14 -34Q24 -38 32 -22Q46 -16 48 0Z');P(c,'#3e7446','M-48 0Q-34 -16 -14 -10Q8 -24 26 -8Q40 -12 48 0Z');if(e&&e.mo){P(c,'#f5fafa','M-46 -5Q-45 -15 -34 -20Q-28 -40 -10 -36Q0 -44 14 -34Q24 -38 32 -22Q42 -18 46 -8Q36 -16 28 -14Q22 -28 12 -26Q0 -34 -10 -27Q-24 -28 -29 -13Q-38 -14 -46 -5Z');P(c,'#e6efef','M-40 -8Q-26 -15 -14 -10Q8 -24 26 -8Q38 -11 43 -6Q34 -7 26 -4Q8 -18 -14 -5Q-28 -10 -40 -8Z')}P(c,'#9a8f7a','M-49 1L-44 -4L-30 -2L-14 -5L4 -2L22 -4L49 1Z');P(c,'#d1402e','M8 -12H18V-6H8Z');P(c,'#5a4a40','M5 -11Q13 -14 13 -18Q13 -14 21 -11Z');P(c,'#efe6d2','M-10 -20H-4V-14H-10Z');P(c,'#5a4a40','M-13 -19L-7 -24L-1 -19Z');for(const x of[-22,-19,-26])E(c,'#23281f',x,-31-x%3,.9,1.700)};
+const shiraishi=c=>{P(c,G(c,0,560,'#4a6a70','#4a6a7000'),'M-130 560L-34 0H34L140 560Z');P(c,'#dfe3dc','M-34 0L-26 -44L-14 -52L-6 -30L0 0Z');P(c,'#b5bcb6','M-14 -52L-6 -30L0 0H-14Z');P(c,'#eef0ea','M-2 0L4 -26L14 -34L20 0Z');P(c,'#c2c8c1','M14 -34L22 -12L24 0H16Z');P(c,'#dfe3dc','M24 0L30 -14L40 0Z');P(c,'#2a2f2c','M-20 -53Q-17 -62 -13 -61L-9 -60L-13 -58L-15 -51Z')};
+const eri=c=>{for(let i=0;i<19;i++)R(c,'#8a6f4c',-48+i*5.300,-18-hash(i)*5,1.100,62);c.strokeStyle='#cfe3dd88';c.lineWidth=.5;c.beginPath();for(let i=0;i<34;i++){c.moveTo(-48+i*2.900,-6);c.lineTo(-48+i*2.900,40)}for(let y=-6;y<=40;y+=4){c.moveTo(-48,y);c.lineTo(48,y)}c.stroke();L(c,'#8a6f4c',1.500,-48,-10,48,-10);P(c,'#e2743a','M38 -20h8v5h-8z')};
+const fountain=(c,t)=>{R(c,'#b8c4c6',-48,-2.500,96,4);for(let i=0;i<15;i++){const x=-44+i*6.300,h=(26+16*sin(i*.7+t*.8))*(i%4==0?1.300:1);c.strokeStyle=tim==3?['#f4fcff','#8fe39a','#ffb45e'][i%3]:'#f4fcff';c.lineWidth=1.500;c.beginPath();c.moveTo(x,-2);c.quadraticCurveTo(x+1,-h*1.300,x+5,-h*.7);c.moveTo(x,-2);c.quadraticCurveTo(x-1,-h*1.300,x-5,-h*.7);c.stroke();E(c,'#ffffff66',x,-h,3,4)}};
+
+// ---- species. s=seasons 春夏秋冬 0123, t=朝昼夕夜 0123, x/y=range, w=world length, box=[height,centre y]
+const A='0123',S=[
+{id:'kaitsuburi',n:'カイツブリ',sc:'Tachybaptus ruficollis',cat:0,tag:['県の鳥'],s:A,t:'012',x:[250,1850],q:5,w:46,k:'float',dive:1,f:'滋賀県の鳥。もぐって小魚やエビをとる。古くは「鳰(にお)」と呼ばれ、琵琶湖には「鳰の海」という別名がある。',h:'南湖の水面。ときどきもぐる',d:duck({body:'#6b4e38',low:'#c9b28c',head:'#5a3324',cap:'#2f2320',neckc:'#a5452b',bill:'#2a2522',bl:9,sharp:1,ec:'#f5e7a0',tail:'#c9b28c',b:'round',fluff:1,slim:1,hr:9.500})},
+{id:'magamo',pair:1,n:'マガモ',sc:'Anas platyrhynchos',cat:0,tag:['冬鳥'],s:'23',t:A,x:[900,6250],q:12,w:62,k:'float',f:'雄は緑の頭に黄色いくちばし、首の白い輪が目印。雌は茶色のまだら。北の国から渡ってきて、琵琶湖で冬をこす。',h:'秋から冬の水面',d:duck({body:'#b9b9b2',low:'#e4e2d8',head:'#1f6b4b',breast:'#6e3b2a',ring:'#fff',bill:'#e3bd3c',wing:'#93897b',spec:'#2f56b0',tail:'#22252a',curl:1,f:{body:'#a07c55',low:'#cfae82',head:'#b8946a',neckc:'#b8946a',cap:'#5f4730',line:'#5f4730',breast:0,ring:0,bill:'#d98a3c',wing:'#8a6945',mott:'#5f473088',curl:0,tail:'#c9a87c'}})},
+{id:'karugamo',n:'カルガモ',sc:'Anas zonorhyncha',cat:0,tag:['一年中'],s:A,t:A,x:[200,6200],q:8,w:60,k:'float',f:'一年を通して見られるカモ。黒いくちばしの先だけが黄色い。雄と雌はほとんど同じ色をしている。',h:'一年中、岸に近い水面',d:duck({body:'#7a614a',low:'#a88f70',head:'#d8c6a4',cap:'#4d3a2c',line:'#4d3a2c',bill:'#25282a',tip:'#efc02f',wing:'#5f4a38',spec:'#3763ad'})},
+{id:'kinkuro',pair:1,n:'キンクロハジロ',sc:'Aythya fuligula',cat:0,tag:['冬鳥'],s:'3',t:A,x:[500,5900],q:10,w:52,k:'float',dive:1,f:'金色の目、黒い体、白い脇。頭のうしろにたれた冠羽がある。雌は全体に茶色い。水にもぐって貝などを食べる。',h:'冬の沖。もぐるカモ',d:duck({body:'#23222a',low:'#23222a',flank:'#fff',head:'#2b2438',tuft:1,bill:'#8fa9b8',tip:'#222',ec:'#ffd21f',foot:'#6d7a82',b:'dive',f:{body:'#5a4232',low:'#5a4232',flank:'#8d7054',head:'#4c3628'}})},
+{id:'ooban',n:'オオバン',sc:'Fulica atra',cat:0,tag:['冬に多い'],s:'023',t:'012',x:[350,1800],q:9,w:50,k:'float',f:'黒い体に白いくちばしと額。カモに似ているがクイナのなかま。冬の琵琶湖に大きな群れで集まり、水草を食べる。',h:'寒い季節の南湖',d:duck({body:'#2c3036',head:'#1d2024',bill:'#fff',bl:9,sharp:1,shield:'#fff',ec:'#c5341f',foot:'#8aa08c',b:'round',hr:9.500})},
+{id:'hakucho',n:'コハクチョウ',sc:'Cygnus columbianus',cat:0,tag:['冬鳥'],s:'3',t:'012',x:[5750,6250],q:6,w:120,k:'float',f:'シベリア方面から渡ってくる冬の使者。湖北は、まとまった群れが冬をこす場所として知られる。黄色と黒のくちばしが特徴。',h:'冬の湖北、浅い水面',box:[110,-24],d:duck({body:'#f7f7f2',low:'#d9e3e2',head:'#fafaf5',neck:36,nw:9,hr:8,bill:'#efc02f',tip:'#1c1c1c',wing:'#fff',foot:'#333',b:'long'})},
+{id:'hishikui',n:'オオヒシクイ',sc:'Anser fabalis middendorffii',cat:0,tag:['冬鳥','天然記念物'],s:'23',t:'02',x:[5650,6200],q:7,w:96,k:'float',f:'大型のガンのなかま。湖北は国内のまとまった越冬地のなかでも南の端にあたる。ヒシの実や水辺の草の根を食べる。',h:'秋冬の湖北、朝か夕方',box:[90,-15],d:duck({body:'#7a634d',low:'#d9d0bf',head:'#5c4633',neck:20,nw:11,hr:9,bill:'#1f1d1c',tip:'#e08a2b',wing:'#5f4c3b',foot:'#e08a2b',b:'long'})},
+{id:'kawau',n:'カワウ',sc:'Phalacrocorax carbo',cat:0,tag:['一年中'],s:A,t:'012',x:[2300,5600],q:7,w:74,k:'float',dive:2,f:'もぐって魚をつかまえる黒い鳥。先の曲がったくちばしを持つ。竹生島では集団で巣をつくり、木が枯れる被害が出たが、数がへった近年は緑がもどりつつある。',h:'竹生島のまわり。深くもぐる',box:[80,-12],d:duck({body:'#252c30',head:'#20262a',neck:14,nw:9,hr:8,cheek:'#efe9d6',bill:'#c9b073',bl:17,wing:'#4a4136',ec:'#3fa88a',foot:'#222',b:'dive',gape:'#e8b52f'})},
+{id:'aosagi',n:'アオサギ',sc:'Ardea cinerea',cat:0,tag:['一年中'],s:A,t:A,x:[70,6330],q:4,w:92,k:'wade',at:[95,1405,6190,6290],f:'浅瀬にじっと立ち、近づいた魚をくちばしでひと突きにする。日本で見られるサギのなかで最大級。',h:'ヨシ原のそばの浅瀬',box:[110,0],d:heron},
+{id:'yurikamome',n:'ユリカモメ',sc:'Chroicocephalus ridibundus',cat:0,tag:['冬鳥'],s:'23',t:'012',x:[200,2300],y:[-260,-90],q:7,w:56,k:'fly',f:'赤いくちばしと脚の小型のカモメ。冬羽では目のうしろに黒い点がある。古い歌に出てくる「都鳥」は、この鳥とされる。',h:'秋冬の南湖の空',box:[95,-4],d:flyer({beat:5,wing:'#c9d6dc',wing2:'#aabbc4',tail:'#fff',body:'#fff',belly:'#dfe8ea',head:'#fff',bill:'#cc3527',spot:'#333',tipc:'#2b3338',far:'#3d474d'})},
+{id:'oowashi',n:'オオワシ',sc:'Haliaeetus pelagicus',cat:0,tag:['冬鳥','天然記念物','めずらしい'],s:'3',t:'01',x:[5300,6250],y:[-380,-240],q:1,w:130,k:'fly',f:'翼を広げると2mをこえる大型のワシ。湖北の山本山には、老いた雌が長年1羽で通いつづけ「山本山のおばあちゃん」と親しまれてきた。',h:'冬の湖北。朝から昼の高い空',hard:1,box:[95,-4],d:flyer({beat:2,wing:'#3b2b22',wing2:'#2c201a',tail:'#fff',body:'#4a372b',belly:'#33251d',shoulder:'#fff',edge:'#fff',head:'#5a4536',bill:'#f2b41f',big:1,ec:'#f5d85a'})},
+{id:'yoshikiri',n:'オオヨシキリ',sc:'Acrocephalus orientalis',cat:0,tag:['夏鳥'],s:'01',t:'012',x:[1300,6300],y:[-58,-58],at:[1395,1450,6170,6260],q:3,w:42,k:'perch',f:'春の終わりに渡ってきて、ヨシの茎にとまり「ギョギョシ、ギョギョシ」と大声でさえずる。ヨシ原に巣をつくる。',h:'春夏のヨシのてっぺん',box:[105,0],d:warbler},
+{id:'biwamasu',n:'ビワマス',sc:'Oncorhynchus biwaensis',cat:1,tag:['固有種'],s:A,t:A,x:[3200,5400],y:[330,700],q:6,w:108,k:'swim',v:38,hard:1,f:'琵琶湖にだけすむサケのなかま。冷たい沖の中層を泳ぎ、秋になると生まれた川へのぼって卵を産む。',h:'北湖の沖、中くらいの深さ',box:[60,0],d:fish({h:14,top:'#3d6b70',side:'#cfdcdc',belly:'#fff',fin:'#7d9594',spots:20,adipose:1,pink:'#e8a0a022'})},
+{id:'isaza',n:'イサザ',sc:'Gymnogobius isaza',cat:1,tag:['固有種'],s:A,t:A,x:[3500,5300],y:[850,1230],yn:[180,420],q:18,g:6,w:40,k:'swim',v:16,f:'琵琶湖の深いところにすむハゼ。昼は深い所に大群でいて、日がしずむと動物プランクトンを追って浅い層までのぼる。底でくらす種の多いハゼではめずらしい。',h:'昼は北湖の底近く、夜は浅い層',box:[60,0],d:fish({h:9,top:'#b48e5c',side:'#dcc095',belly:'#f3e6cb',fin:'#d9bb8bcc',two:1,round:1,spots:12,spotc:'#7c572f88',eye:3.200})},
+{id:'ayu',n:'アユ(コアユ)',sc:'Plecoglossus altivelis',cat:1,tag:['在来種'],s:'012',t:'012',x:[700,5200],y:[40,150],q:50,g:10,w:42,k:'swim',v:55,f:'湖で育つアユの多くは10cmほどの小さいままで「コアユ」と呼ばれる。動物プランクトンを食べ、群れで泳ぐ。',h:'春から秋、水面近くの大きな群れ',box:[55,0],d:fish({h:10,top:'#5a7a5c',side:'#d8e4d8',belly:'#fff',fin:'#c4c98a',adipose:1,blot:'#e8c93f'})},
+{id:'honmoroko',n:'ホンモロコ',sc:'Gnathopogon caerulescens',cat:1,tag:['固有種'],s:A,t:A,x:[1000,4600],y:[90,250],q:20,g:7,w:42,k:'swim',v:34,f:'コイ科の小魚で、味のよさで知られる琵琶湖の名物。春、ヤナギの根や水草に卵を産みに岸へ集まる。',h:'浅い層の小さな群れ',box:[55,0],d:fish({h:10,top:'#77804f',side:'#dfe0c0',belly:'#fff',fin:'#c5c29a',band:'#59708455',m:0})},
+{id:'nigorobuna',n:'ニゴロブナ',sc:'Carassius buergeri grandoculis',cat:1,tag:['固有種'],s:A,t:A,x:[500,3100],y:[110,270],q:7,w:74,k:'swim',v:20,f:'滋賀の伝統料理「ふなずし」に使われるフナ。春から初夏、ヨシ帯や水田に入って卵を産む。',h:'南湖から北湖の岸寄り、底近く',box:[70,0],d:fish({h:19,top:'#6b6a48',side:'#c8bd8a',belly:'#efe8cc',fin:'#8c8560',scale:1,dorsal:[14,-22,10]})},
+{id:'gengoro',n:'ゲンゴロウブナ',sc:'Carassius cuvieri',cat:1,tag:['固有種'],s:A,t:'012',x:[1900,4600],y:[60,230],q:7,w:84,k:'swim',v:22,f:'体高が高い大型のフナ。植物プランクトンをこしとって食べる。釣りで人気の「ヘラブナ」は、この魚をもとに育てられた。',h:'北湖の浅い沖',box:[80,0],d:fish({h:25,top:'#66756f',side:'#ccd3c4',belly:'#fff',fin:'#838d80',scale:1,dorsal:[14,-22,10]})},
+{id:'oonamazu',n:'ビワコオオナマズ',sc:'Silurus biwaensis',cat:1,tag:['固有種','湖の主'],s:A,t:'3',x:[1700,4300],y:[140,430],q:2,w:210,k:'swim',v:26,hard:1,f:'1mをこえる日本最大級のナマズ。昼は深みにひそみ、夜に魚を追う。6月下旬から7月、梅雨明けのころに岸へ寄って卵を産む。',h:'夜、琵琶湖大橋から北',box:[62,2],d:cat({top:'#3f474a',side:'#79817d',belly:'#e8e6da',fin:'#4b5455',n:22,sp:'#2a303344',low:0})},
+{id:'iwatoko',n:'イワトコナマズ',sc:'Silurus lithophilus',cat:1,tag:['固有種'],s:A,t:'23',x:[3500,5400],y:[260,520],q:3,w:112,k:'swim',v:18,f:'北湖の岩場にすむナマズ。頭が平たく、目が横に出ているので、腹側からも見えることが多い。黄色いまだら模様のものが多い。',h:'夕方から夜、北湖の岩場の深さ',box:[62,2],d:cat({top:'#5a4a26',side:'#a08643',belly:'#e8dcae',fin:'#6f5b2d',n:40,sp:'#d9bb5a99',low:1})},
+{id:'hasu',n:'ハス',sc:'Opsariichthys uncirostris',cat:1,tag:['在来種'],s:'012',t:'012',x:[1200,5300],y:[35,200],q:7,w:72,k:'swim',v:75,hard:1,f:'「へ」の字に曲がった口で小魚をのがさない。コイ科ではめずらしい、魚を追って食べるハンター。',h:'アユの群れの近く。泳ぎが速い',box:[60,0],d:fish({h:13,top:'#4f7488',side:'#d3e0e4',belly:'#fff',fin:'#d59a86',frown:6,m:-2,pink:'#e58a8a44',beat:10})},
+{id:'higai',n:'ビワヒガイ',sc:'Sarcocheilichthys variegatus microoculus',cat:1,tag:['固有種'],s:A,t:'012',x:[700,3000],y:[120,290],q:7,w:54,k:'swim',v:24,f:'生きた二枚貝の中に卵を産む魚。明治天皇が好んで食べたことから、魚へんに皇と書く「鰉」の字があてられたとされる。',h:'貝のいる底の近く',box:[60,0],d:fish({h:12,top:'#7d6b45',side:'#d9c793',belly:'#f6eed0',fin:'#c9a95a',spots:16,spotc:'#3d342488',sr:2,blot:'#d9822f55',ec:'#e2502e'})},
+{id:'wataka',n:'ワタカ',sc:'Ischikauia steenackeri',cat:1,tag:['固有種'],s:'012',t:'012',x:[350,1850],y:[50,170],q:5,w:62,k:'swim',v:28,f:'水草をよく食べるコイのなかま。水辺の環境の変化などで数が減っている。琵琶湖・淀川水系の固有種。',h:'春から秋の南湖。水草のある所',box:[60,0],d:fish({h:15,top:'#6b8a72',side:'#dce5d4',belly:'#fff',fin:'#a3b196',eye:3.200,m:-1})},
+{id:'yoshinobori',n:'ビワヨシノボリ',sc:'Rhinogobius biwaensis',cat:1,tag:['固有種'],s:A,t:A,x:[1900,3000],q:7,w:34,k:'crawl',v:9,f:'琵琶湖の小さなハゼ。腹びれが吸盤になっている。若いころは沖を泳ぎ、育つと岸近くの砂や石の底でくらす。',h:'北湖の南側、砂の底',box:[60,0],d:fish({h:10,top:'#a68a62',side:'#d8c19a',belly:'#f0e4cc',fin:'#cbb183cc',two:1,round:1,bars:6,barc:'#6b4c2a55',beat:3})},
+{id:'koi',n:'コイ',sc:'Cyprinus carpio',cat:1,tag:['在来種もいる'],s:A,t:A,x:[250,2300],y:[130,220],q:4,w:120,k:'swim',v:18,f:'口ひげは2対。底の貝や水草などを食べる。琵琶湖の深い所には、細長い体をした日本在来の野生型もすんでいる。',h:'南湖の底近く。大きい',box:[65,0],d:fish({h:18,top:'#5c5330',side:'#b79a56',belly:'#ecdcae',fin:'#8c6a3c',scale:1,barb:1,dorsal:[14,-22,9]})},
+{id:'bass',n:'オオクチバス',sc:'Micropterus salmoides',cat:1,tag:['外来種'],s:A,t:'012',x:[400,2900],y:[80,230],q:5,w:90,k:'swim',v:30,f:'北アメリカ原産で、通称ブラックバス。魚やエビを食べ、昔からいる生き物への影響が大きい。滋賀県では釣った外来魚を湖へもどすことが禁止されている。',h:'南湖の水草や杭のまわり',box:[65,0],d:fish({h:17,top:'#4a6238',side:'#b9c58d',belly:'#f4f2dc',fin:'#71804f',spiny:1,band:'#2c3c2299',frown:3,m:3})},
+{id:'gill',n:'ブルーギル',sc:'Lepomis macrochirus',cat:1,tag:['外来種'],s:A,t:'012',x:[250,2100],y:[60,210],q:9,w:54,k:'swim',v:18,f:'北アメリカ原産。えらぶたの青黒い部分が名前の由来。魚の卵や水草まで何でも食べ、琵琶湖で大きくふえた。',h:'南湖の浅い所',box:[85,0],d:fish({h:27,top:'#4c6070',side:'#a9a878',belly:'#e2a552',fin:'#5d6d6a',spiny:1,bars:6,barc:'#2a3c4a55',blot:'#1c2c66'})},
+{id:'setashijimi',n:'セタシジミ',sc:'Corbicula sandai',cat:2,tag:['固有種'],s:A,t:A,x:[450,2700],q:9,w:28,k:'bottom',f:'琵琶湖・淀川水系の固有種で、瀬田川の名がつくシジミ。きれいな砂の底を好み、昔は湖の重要な漁獲物だった。',h:'砂の底',box:[80,-3],d:shell('#c9a03f','#6b4a1f')},
+{id:'ikecho',n:'イケチョウガイ',sc:'Sinohyriopsis schlegelii',cat:2,tag:['固有種','めずらしい'],s:A,t:A,x:[1500,2500],q:2,w:58,k:'bottom',f:'琵琶湖の淡水真珠を育てる大きな二枚貝。20cmをこえることもあるが、野生のものはとても少なくなった。',h:'琵琶湖大橋の前後の底',box:[80,-3],d:shell('#5d6b4a','#28331f',1)},
+{id:'sujiebi',n:'スジエビ',sc:'Palaemon paucidens',cat:2,tag:['在来種'],s:A,t:A,x:[600,4400],q:12,w:36,k:'crawl',v:12,f:'すきとおった体に黒っぽいすじ。大豆と煮た「えび豆」は滋賀の家庭の味。冬は深い所へ移る。',h:'浅い底から北湖の底まで',box:[60,2],d:shrimp},
+{id:'yokoebi',n:'アナンデールヨコエビ',sc:'Jesogammarus annandalei',cat:2,tag:['固有種'],s:A,t:A,x:[4000,5000],y:[1120,1400],yn:[500,900],q:12,g:4,w:26,k:'swim',v:14,f:'深い湖の底にすむ、2cmに満たないヨコエビ。夜は水中へ浮かび上がり、イサザなどの大切な食べ物になる。',h:'北湖のもっとも深い場所。夜は少し上',box:[65,0],d:amphi},
+{id:'uzumushi',n:'ビワオオウズムシ',sc:'Bdellocephala annandalei',cat:2,tag:['固有種','めずらしい'],s:A,t:A,x:[4150,4850],q:3,w:46,k:'crawl',v:6,hard:1,f:'一年中10℃以下の深い湖底にすむ、世界最大級のプラナリア。氷河期に北から来た生き残りと考えられている。湖底の酸素不足で数がへっている。',h:'いちばん深い湖の底',box:[50,0],d:flat},
+{id:'kame',n:'アカミミガメ',sc:'Trachemys scripta elegans',cat:2,tag:['外来種'],s:'012',t:'012',x:[150,1500],y:[25,110],q:3,w:62,k:'swim',v:16,f:'目のうしろの赤い模様が目印。子ガメは「ミドリガメ」の名で売られ、放されてふえた。飼っている人は最後まで世話をしよう。',h:'あたたかい季節の南湖',box:[70,0],d:turtle},
+{id:'yoshi',n:'ヨシ',sc:'Phragmites australis',cat:2,tag:['水辺の植物'],s:A,t:A,at:[1375,1470,6150,6235,6310],w:96,k:'reed',f:'水辺に群れて生える背の高い草。魚の産卵場や鳥のすみかになり、岸を波から守る。滋賀県には、ヨシ群落を守る条例がある。',h:'烏丸半島のあたりと湖北の岸',box:[130,-8],d:reeds},
+{id:'nejiremo',n:'ネジレモ',sc:'Vallisneria asiatica var. biwaensis',cat:2,tag:['固有種'],s:A,t:A,at:[620,760,1050,1230,2030,2110],w:58,k:'weed',f:'リボンのような葉がらせんにねじれる水草。琵琶湖・淀川水系の固有変種で、砂の浅い底に生える。',h:'南湖の底',box:[80,16],d:tape},
+{id:'kunshomo',n:'ビワクンショウモ',sc:'Pediastrum biwae',cat:3,tag:['琵琶湖の名'],s:'123',x:[0,6400],q:3,w:90,f:'細胞が勲章のように円く並ぶ緑藻。角のような突起が外へのびる。琵琶湖の名がついた、代表的な植物プランクトン。',h:'夏から冬の水',d:pedi},
+{id:'micrasterias',n:'ミクラステリアス・ハーディ',sc:'Micrasterias hardyi',cat:3,tag:['外来種'],s:'0123',x:[0,6400],q:2,w:105,f:'星のような形の大きな緑藻。オーストラリアなどで知られていた種で、2010年代に琵琶湖でふえて話題になった。',h:'一年中。少し大きめ',d:micra},
+{id:'staurastrum',n:'スタウラストルム',sc:'Staurastrum sp.',cat:3,tag:['緑藻'],s:'12',x:[0,6400],q:3,w:72,f:'上から見ると三本の腕をのばした星形。左右対称の「接合藻」のなかまで、夏から秋の琵琶湖でよく見つかる。',h:'夏と秋の水',d:stau},
+{id:'uroglena',n:'ウログレナ',sc:'Uroglena americana',cat:3,tag:['淡水赤潮'],s:'0',x:[0,6400],q:3,w:95,f:'小さな細胞が集まった金茶色の球。淡水赤潮の原因になる。1977年5月の大発生は、合成洗剤をやめて粉石けんを使う県民運動が広がるきっかけになった。',h:'春の水',d:urog},
+{id:'microcystis',n:'ミクロキスティス',sc:'Microcystis sp.',cat:3,tag:['アオコ'],s:'12',x:[0,2100],q:3,w:100,f:'水面が緑の粉をまいたようになる「アオコ」の原因になる藍藻(シアノバクテリア)。あたたかく栄養の多い水でふえる。',h:'夏と秋の南湖',d:micro},
+{id:'anabaena',n:'アナベナ',sc:'Dolichospermum sp.',cat:3,tag:['かび臭の原因にも'],s:'12',x:[0,3500],q:2,w:100,f:'数珠のように細胞がつながる藍藻。種類によっては水道水のかび臭さの原因になる。大きく明るい細胞は窒素を取りこむ役目。',h:'夏と秋、南寄りの水',d:anab},
+{id:'suzuki',n:'スズキケイソウ',sc:'Praestephanos suzukii(旧 Stephanodiscus)',cat:3,tag:['固有種'],s:'023',x:[1900,6400],q:3,w:72,f:'ガラス質の丸い殻を持つ珪藻。放射状の細かい模様が美しい。琵琶湖の固有種として知られる。',h:'秋から春の北湖',d:steph},
+{id:'aulacoseira',n:'アウラコセイラ',sc:'Aulacoseira nipponica',cat:3,tag:['固有種','めずらしい'],s:'30',x:[1900,6400],q:1,w:112,f:'筒の形の細胞が鎖になってつながる珪藻。寒い時期の琵琶湖でふえる代表種だったが、1980年代から大きく減った。冬の水温が上がったことが関係すると考えられている。',h:'冬から春の北湖',hard:1,d:aula},
+{id:'keratella',n:'カメノコワムシ',sc:'Keratella cochlearis',cat:3,tag:['ワムシ'],s:A,x:[0,6400],q:3,w:62,f:'カメの甲らのような殻を持つワムシ。頭の毛を動かして水流をおこし、小さな藻を集めて食べる。0.2mmほど。',h:'一年中どこでも',d:kera},
+{id:'bosmina',n:'ゾウミジンコ',sc:'Bosmina longirostris',cat:3,tag:['ミジンコ'],s:'012',x:[0,6400],q:3,w:82,f:'ゾウの鼻のようにのびた触角が名前の由来。体長0.5mmほどの小さなミジンコで、魚の子の大切な食べ物。',h:'春から秋の水',d:bosm},
+{id:'daphnia',n:'カブトミジンコ',sc:'Daphnia galeata',cat:3,tag:['ミジンコ'],s:'01',x:[1500,6400],q:2,w:110,f:'植物プランクトンを食べて水をきれいにする働き者。体がすきとおっていて、心臓や卵まで見える。',h:'春と夏の北湖',d:daph},
+{id:'leptodora',n:'ノロ',sc:'Leptodora kindtii',cat:3,tag:['ミジンコ','大型'],s:'12',x:[1500,6400],q:1,w:150,hard:1,f:'1cmほどになる大型のミジンコ。体はほとんど透明で、ほかの小さなミジンコをつかまえて食べる。',h:'夏と秋の北湖。透明で大きい',d:lept},
+{id:'eodiaptomus',n:'ヤマトヒゲナガケンミジンコ',sc:'Eodiaptomus japonicus',cat:3,tag:['ケンミジンコ'],s:A,x:[0,6400],q:3,w:104,f:'体より長いほどの触角を広げて泳ぐ。琵琶湖の動物プランクトンの代表で、アユなどの重要な食べ物。',h:'一年中どこでも',d:cope},
+{id:'michigan',n:'ミシガン',sc:'外輪船・大津港',cat:4,tag:['1982年就航'],s:A,t:A,x:[330,1650],q:1,w:430,k:'ship',v:20,f:'大津港から南湖をめぐる遊覧船。船尾の赤い大きな水車(パドル)で進む。名前は滋賀県と姉妹州のミシガン州から。',h:'大津の沖',box:[62,-20],d:michigan},
+{id:'bianca',n:'ビアンカ',sc:'大型クルーズ船',cat:4,tag:['遊覧船'],s:A,t:'12',x:[2100,3400],q:1,w:420,k:'ship',v:24,f:'琵琶湖を走る大型の客船。貸し切りやイベントのクルーズなどで活躍してきた。イタリア語で「白」という意味の名前。',h:'昼と夕方、北湖の南側',box:[52,-14],d:bianca},
+{id:'uminoko',n:'うみのこ',sc:'学習船',cat:4,tag:['びわ湖フローティングスクール'],s:'012',t:'01',x:[3300,4800],q:1,w:380,k:'ship',v:22,f:'滋賀県の小学5年生が乗る学習船。1983年に始まり、いまの船は2018年からの2代目。船の上でプランクトンの観察もする。',h:'冬以外の朝と昼、北湖の沖',box:[52,-13],d:umi},
+{id:'gyosen',n:'沖島の漁船',sc:'湖の漁業',cat:4,tag:['沖島'],s:A,t:'02',x:[2350,3150],q:2,w:120,k:'ship',v:26,f:'沖島は、湖の島に人がくらす日本でもめずらしい場所。漁業がさかんで、朝早くから船が出る。',h:'沖島のまわり、朝か夕方',box:[70,-18],d:boat},
+{id:'eri',n:'えり漁',sc:'伝統の定置漁',cat:4,tag:['漁の風景'],s:A,t:A,at:[2520],w:240,k:'place',f:'湖に竿と網を矢印のような形に立て、魚の習性を使ってさそいこむ「魞(えり)」。古くから続く琵琶湖の漁法。',h:'琵琶湖大橋と沖島のあいだ',box:[75,10],d:eri},
+{id:'funsui',n:'びわこ花噴水',sc:'大津港',cat:4,tag:['大津'],s:A,t:'123',at:[230],w:270,k:'place',f:'大津港の沖の防波堤に並ぶ噴水。全長は約440mで、世界でも最大級の規模。夜は光で照らされる。',h:'大津港。朝は休み',box:[75,-24],d:fountain},
+{id:'ukimido',n:'浮御堂',sc:'満月寺・堅田',cat:4,tag:['近江八景'],s:A,t:A,at:[1660],w:150,k:'place',f:'湖につき出して建つお堂。近江八景「堅田の落雁」で知られ、松尾芭蕉も訪れて句をよんだ。',h:'堅田。琵琶湖大橋の少し南',box:[84,-22],d:ukimido},
+{id:'ohashi',n:'琵琶湖大橋',sc:'堅田と守山を結ぶ',cat:4,tag:['1964年開通'],s:A,t:A,at:[1960],w:560,k:'place',f:'湖のくびれにかかる約1.4kmの橋。ここより南を南湖、北を北湖と呼ぶ。南湖の平均の深さは約4m、北湖は約43m。',h:'南湖と北湖の境目',box:[50,-2],d:bridge},
+{id:'torii',n:'白鬚神社の大鳥居',sc:'高島',cat:4,tag:['湖中の鳥居'],s:A,t:A,at:[3640],w:150,k:'place',f:'湖の中に立つ朱色の大鳥居。近江でもっとも古いといわれる神社のもので、朝日のころの景色がとくに有名。',h:'北湖の西岸',box:[100,-26],d:torii},
+{id:'shiraishi',n:'沖の白石',sc:'湖中の岩',cat:4,tag:['北湖'],s:A,t:A,at:[4150],w:110,k:'place',f:'深さ約80mの湖底から水面につき出す岩。名前は、鳥のふんで白く見えるからとも、夕日で白くかがやくからともいわれる。',h:'白鬚神社と竹生島のあいだ',box:[130,0],d:shiraishi},
+{id:'chikubu',n:'竹生島',sc:'長浜',cat:4,tag:['神の島'],s:A,t:A,at:[5050],w:480,k:'place',f:'宝厳寺と都久夫須麻神社がある周囲約2kmの島。古くから信仰を集め、平家物語や謡曲にも登場する。',h:'北湖の北側',box:[90,-6],d:chikubu}];
+S.push({id:'niji',n:'湖の虹',sc:'雨上がりの空',cat:4,tag:['天気限定'],s:A,t:'012',c:()=>bow,at:[900,3000,4600,5700],w:640,k:'sky',f:'雨上がり、太陽を背にして立つと見える光の輪。湖の上は空が広く、大きな虹の橋がかかることがある。',h:'天気を雨から晴れに変えた直後の空',box:[56,-24],d:c=>{['#e2574c','#f0954a','#f6d357','#6fbf73','#4f9fd6','#7d6fc0'].forEach((k,i)=>{c.globalAlpha=.55;c.strokeStyle=k;c.lineWidth=1.900;c.beginPath();c.arc(0,0,50-i*1.800,Math.PI,TAU);c.stroke()});c.globalAlpha=1}},
+{id:'shinkiro',n:'琵琶湖の蜃気楼',sc:'上位蜃気楼',cat:4,tag:['天気限定','めずらしい'],s:'02',t:'1',c:()=>wx==0,at:[1290],w:330,k:'sky',f:'冷たい湖面の上に暖かい空気が重なると、光が曲がり、遠くの橋や岸がのびたりさかさに見えたりする。3〜6月と11月ごろの、晴れておだやかな日に現れる。',h:'春か秋、よく晴れた昼の南湖。水平線の近く',box:[40,-16],d:(c,t)=>{c.globalAlpha=.8;for(let i=0;i<24;i++){const h=5+hash(i+3)*8,x=-48+i*4;R(c,'#7f9aa6',x,-4-h*.5,3,h*.5+4);R(c,'#9db4bc',x,-15-h*.3+sin(t+i*.5)*.6,3,h*.7+3)}c.strokeStyle='#eef4f5';c.lineWidth=2;c.beginPath();c.moveTo(-50,-19);c.quadraticCurveTo(0,-9+sin(t)*1.500,50,-19);c.moveTo(-50,-22);c.quadraticCurveTo(0,-32+sin(t)*1.500,50,-22);c.stroke();c.globalAlpha=1}});
+// ---- decisive moments: one per species, [title, how to find it]
+const MO={kaitsuburi:['小魚をくわえて浮上','もぐったあと、浮かんでくるのを待つ'],kawau:['大物をくわえて浮上','もぐったあと、浮かんでくるのを待つ'],aosagi:['魚をしとめた','浅瀬でじっと待つと、ときどき魚をとる'],yoshikiri:['大声でさえずる','声が聞こえたらヨシの上を見る'],hakucho:['大きくはばたく','冬の湖北でしばらく見守る'],oowashi:['湖面へ急降下','高い空から水面へおりる瞬間'],hasu:['アユの群れを追う','アユの群れの近くにいるハスを見る'],higai:['貝に卵を産む','春か夏、琵琶湖大橋の近くのイケチョウガイ'],koi:['水しぶきの産卵','春の朝か昼、烏丸半島のヨシ原'],nigorobuna:['雨の日の産卵','春の雨、烏丸半島のヨシ原'],oonamazu:['嵐の夜の産卵','夏の雨の夜、琵琶湖大橋の少し南の岸'],leptodora:['ゾウミジンコをつかまえた','夏か秋の北湖で採水する。何度か試そう'],michigan:['湖上の夜景','夜の大津'],ukimido:['霧の中の浮御堂','天気が霧のとき'],torii:['朝の光と大鳥居','晴れた朝'],chikubu:['雪の竹生島','冬、雪の日']};
+const CAT=['水鳥','魚','貝・水辺','プランクトン','船と名所'],WX=['晴れ','雨','霧','雪'],SEA=['春','夏','秋','冬'],TIM=['朝','昼','夕','夜'],by=Object.fromEntries(S.map(s=>[s.id,s]));
+S.forEach(s=>s.box=s.box||(s.cat==3?[104,0]:[66,-8]));
+
+// ---- state
+let wx=0,bow=0,tele=false,day={k:0,d:[0,0,0]},stamps=0,rec={},sea=1,tim=1,cam={x:760,y:70},mute=false;
+try{const d=JSON.parse(localStorage.getItem('biwako1')||'{}');rec=d.rec||{};mute=!!d.mute;if(d.day)day=d.day;stamps=d.stamps||0}catch(e){}
+const save=()=>{try{localStorage.setItem('biwako1',JSON.stringify({rec,mute,day,stamps}))}catch(e){}};
+const n=(f=()=>1)=>S.filter(s=>rec[s.id]&&f(s)).length,endemic=s=>s.tag.includes('固有種');
+const moments=()=>Object.keys(MO).filter(i=>rec[i]?.m).length,points=()=>S.reduce((a,s)=>a+(rec[s.id]?.b||0),0)+moments()*2+stamps*3;
+const GEAR=[[15,'生き物探知機','画面の外にいる、未記録の生き物の方向を矢印で知らせる'],[45,'望遠レンズ','「望遠」ボタンで1.7倍に大きく写せる'],[90,'名人のレリーズ','★3になるタイミングが広くなる'],[140,'金の額ぶち','★3の決定的瞬間がアルバムで金色になる']],gear=i=>points()>=GEAR[i][0];
+// today's three requests come from the local date, so they stay the same all day
+const today=()=>{const d=new Date();return d.getFullYear()*10000+(d.getMonth()+1)*100+d.getDate()};
+const daily=()=>{const k=today();if(day.k!=k)day={k,d:[0,0,0]};const h=i=>hash(k%99991+i*17.3),of=(l,i)=>l[Math.floor(h(i)*l.length)],a=of(S.filter(s=>s.cat!=3&&!s.c&&s.k!='place'),1),se=+of([...a.s],2),ti=+of([...a.t],3),b=of(S.filter(s=>s.cat==3),4),m=of(Object.keys(MO),5);
+ return[{id:a.id,sea:se,tim:ti,x:`${SEA[se]}の${TIM[ti]}に「${a.n}」を撮る`},{id:b.id,x:`採水して「${b.n}」を撮る`},{id:m,m:1,x:`決定的瞬間「${by[m].n}: ${MO[m][0]}」を撮る`}]};
+const PH={};for(const s of S)try{const v=localStorage.getItem('biwako-ph:'+s.id);if(v)PH[s.id]=JSON.parse(v)}catch(e){}
+const QUEST=[['大津の沖で遊覧船ミシガンを撮ろう',()=>rec.michigan],['水の中へ。魚を3種さがそう',()=>n(s=>s.cat==1)>=3],['「採水する」でプランクトンを2種見つけよう',()=>n(s=>s.cat==3)>=2],['季節を冬にして、水鳥を4種さがそう',()=>n(s=>s.cat==0)>=4],['時間を夜にして、ビワコオオナマズに会おう',()=>rec.oonamazu],['北湖の深い底でイサザをさがそう',()=>rec.isaza],['名所を下の地図でたどり、船と名所を6つ撮ろう',()=>n(s=>s.cat==4)>=6],['琵琶湖だけの固有種を12種そろえよう',()=>n(endemic)>=12],['プランクトンを全種そろえよう',()=>n(s=>s.cat==3)==S.filter(s=>s.cat==3).length],['黄色い「!」の決定的瞬間を3つ撮ろう',()=>moments()>=3],['天気を変えて、雨上がりの虹を見つけよう',()=>rec.niji],['図鑑をすべてうめよう',()=>n()==S.length]];
+const RANK=[[0,'観察見習い'],[8,'湖岸の観察員'],[20,'びわ湖調査員'],[35,'湖の案内人'],[50,'びわ湖博士'],[S.length,'鳰の海の達人']];
+const hud=()=>{const q=QUEST.find(q=>!q[1]());$('quest').textContent=q?'依頼: '+q[0]:'今日の依頼 '+(daily(),day.d.filter(x=>x).length)+'/3';$('cnt').textContent=n()+'/'+S.length;$('wx').textContent='天気 '+WX[wx];$('wx').setAttribute('aria-label','天気: '+WX[wx]+'。押すと変わります');$('tele').hidden=!gear(1);$('tele').setAttribute('aria-pressed',tele);
+ $('snd').setAttribute('aria-pressed',!mute);$('sw').style.display=mute?'none':'';
+ for(const[b,v]of[['sea',sea],['tim',tim]])[...$(b).children].forEach((e,i)=>e.setAttribute('aria-pressed',i==v))};
+let msgT;const msg=(t,ms=3200)=>{$('msg').textContent=t;clearTimeout(msgT);msgT=setTimeout(()=>$('msg').textContent='',ms)};
+// ---- sound
+let ac;const tone=(f,t,d,v=.07,ty='sine')=>{if(mute)return;try{ac=ac||new(window.AudioContext||webkitAudioContext)();ac.resume();const o=ac.createOscillator(),g=ac.createGain(),s=ac.currentTime+t;o.type=ty;o.frequency.value=f;g.gain.setValueAtTime(0,s);g.gain.linearRampToValueAtTime(v,s+.02);g.gain.exponentialRampToValueAtTime(.0001,s+d);o.connect(g).connect(ac.destination);o.start(s);o.stop(s+d)}catch(e){}};
+
+let amb=null;const noise=()=>{if(amb||mute)return;try{ac=ac||new(window.AudioContext||webkitAudioContext)();ac.resume();const b=ac.createBuffer(1,ac.sampleRate*4,ac.sampleRate),d=b.getChannelData(0);let v=0;for(let i=0;i<d.length;i++){v=(v+.04*(Math.random()*2-1))/1.020;d[i]=v*3}for(let i=0;i<4000;i++)d[i]=lerp(d[d.length-4000+i],d[i],i/4000);
+ const mk=(type,f)=>{const s=ac.createBufferSource(),q=ac.createBiquadFilter(),g=ac.createGain();s.buffer=b;s.loop=true;s.loopEnd=b.duration-4000/ac.sampleRate;q.type=type;q.frequency.value=f;g.gain.value=0;s.connect(q).connect(g).connect(ac.destination);s.start();return[q,g]};amb={lake:mk('lowpass',700),rain:mk('highpass',1500)}}catch(e){}};
+for(const k of['pointerdown','keydown'])addEventListener(k,noise);
+document.addEventListener('visibilitychange',()=>{try{document.hidden?ac?.suspend():ac?.resume()}catch(e){}});
+const sing=id=>{const v=.013;if(id=='yoshikiri')[2300,3100,1900,1900,3300,3300,2100].forEach((f,i)=>tone(f,i*.13,.1,v,'square'));
+ if(id=='kaitsuburi')for(let i=0;i<13;i++)tone(1750-i*35,i*.055,.05,v*1.500);if(id=='hakucho')[640,590].forEach((f,i)=>tone(f,i*.24,.24,v*1.500,'triangle'));
+ if(id=='yurikamome')[1350,1050].forEach((f,i)=>tone(f,i*.12,.14,v*.6,'sawtooth'));if(id=='hishikui')[420,520].forEach((f,i)=>tone(f,i*.16,.18,v,'sawtooth'));if(id=='night')for(let i=0;i<9;i++)tone(4100,i*.07,.05,v*.5)};
+let nextA=0,nextS=3;const sound=(t,vis)=>{if(!amb||t<nextA)return;nextA=t+.12;const up=cam.y<40||scope,s=ac.currentTime,q=mute?0:1;amb.lake[0].frequency.setTargetAtTime(up?900:clamp(420-cam.y*.25,90,420),s,.3);amb.lake[1].gain.setTargetAtTime(q*(scope?.02:up?.09+.05*sin(t*.9):.16),s,.3);amb.rain[1].gain.setTargetAtTime(q*(wx==1&&!scope?up?.5:.12:0),s,.4);
+ if(t>nextS&&!mute&&!scope){nextS=t+rnd(3,7);const l=vis.filter(e=>['kaitsuburi','hakucho','yurikamome','hishikui'].includes(e.s.id));if(l.length&&cam.y<220)sing(l[Math.floor(rnd(l.length))].s.id);else if(tim==3&&up&&(sea==1||sea==2))sing('night')}};
+// ---- world
+const W=6400,TOP=-520,BOT=1640,PROF=[[-400,-60],[0,20],[160,120],[500,205],[1250,240],[1420,70],[1520,130],[1900,250],[2250,470],[2700,640],[3000,560],[3500,860],[4000,1230],[4500,1500],[4900,1330],[5400,960],[5800,430],[6120,90],[6300,30],[6800,-60]];
+const floor=x=>{for(let i=1;i<PROF.length;i++)if(x<PROF[i][0]){const[a,b]=PROF[i-1],[c,d]=PROF[i],k=(x-a)/(c-a);return lerp(b,d,(1-cos(k*Math.PI))/2)+sin(x*.021)*5}return -60};
+const meters=y=>y<250?y/31:8+(y-250)/1250*96;
+const wave=(x,t)=>calm?0:sin(x*.018+t*1.300)*3+sin(x*.041-t*1.900)*1.600;
+const PLACES=[['大津',230],['琵琶湖大橋',1960],['沖島',2800],['白鬚神社',3640],['竹生島',5050],['湖北',6180]];
+let ents=[];
+const alive=s=>s.s.includes(sea)&&(!s.t||s.t.includes(tim))&&(!s.c||s.c());
+function spawn(){ents=[];for(const s of S){if(s.cat==3||!alive(s))continue;
+ if(s.at){for(const x of s.at.slice(0,s.q||9)){let y=0;if(s.k=='wade')y=Math.min(floor(x)-46,-8);if(s.k=='reed')y=floor(x)-46;if(s.k=='weed')y=floor(x)-26;if(s.k=='perch')y=-62;ents.push({s,x,y,d:x%100>50?-1:1,p:rnd(9),fix:1})}continue}
+ const g=s.g||1;for(let i=0;i<s.q;i+=g){const x=s.id=='michigan'?860:rnd(...s.x),d=rnd()<.5?1:-1,yr=tim==3&&s.yn||s.y||[0,0],y=rnd(...yr);for(let j=0;j<g;j++)ents.push({s,x:x+(j?rnd(-90,90):0),y:y+(j?rnd(-38,38):0),by:y+(j?rnd(-38,38):0),d:s.id=='michigan'?1:d,p:rnd(9),v:(s.v||(s.k=='fly'?60:10))*rnd(.8,1.200),run:0,f:s.pair&&rnd()<.45,cd:rnd(4)})}}
+ stage()
+ ents.sort((a,b)=>b.s.w-a.s.w)}
+// put pairs where a moment can happen: spawning in the reeds, egg laying on a mussel, a hunter beside a shoal
+function stage(){const of=i=>ents.filter(e=>e.s.id==i),shore=(id,x,y,k)=>of(id).slice(0,k).forEach((e,i)=>{e.spw=[x+i*46,y+i%2*12];e.x=x;e.y=y});
+ if(sea==0&&tim<2)shore('koi',1392,34,2);if(sea==0&&wx==1)shore('nigorobuna',1452,34,3);if(sea==1&&wx==1&&tim==3)shore('oonamazu',1590,58,2);
+ const m=of('ikecho')[0];if(m&&sea<2)of('higai').slice(0,2).forEach((e,i)=>{e.egg=[m,i?20:-20]});const a=of('ayu')[0],h=of('hasu')[0];if(a&&h){h.x=clamp(a.x-140,...h.s.x);h.by=h.y=a.by}}
+const cyc=(e,t,v)=>(t*v+e.p*.37)%1;
+function behave(e,dt,t){const s=e.s,i=s.id;e.mo=0;
+ if(i=='michigan'&&tim==3||i=='torii'&&tim==0&&wx==0||i=='ukimido'&&wx==2||i=='chikubu'&&wx==3)e.mo='view';
+ if(i=='aosagi'&&cyc(e,t,.05)<.25)e.mo='catch';if(i=='hakucho'&&cyc(e,t,.045)<.16)e.mo='flap';
+ if(i=='yoshikiri'){const on=cyc(e,t,.07)<.4;if(on){e.mo='sing';if(!e.on&&Math.abs(e.x-cam.x)<700&&cam.y<200)sing(i)}e.on=on}
+ if(e.mt>0){e.mt-=dt;e.mo='catch'}
+ if(e.spw){const q=t*1.300+e.p;e.x=e.spw[0]+sin(q)*24;e.d=cos(q)>0?1:-1;e.y=e.spw[1]+sin(t*7+e.p)*(calm?1:4);e.mo='spawn';return 1}
+ if(e.egg){const m=e.egg[0];if(m.y){e.x=m.x+e.egg[1]+sin(t*1.500+e.p)*5;e.d=e.egg[1]<0?1:-1;e.y=m.y-24+sin(t*2+e.p)*4;e.mo='egg';return 1}}
+ if(i=='hasu'){if(e.ch){const a=e.ch,dx=a.x-e.x,dy=a.y-e.y,l=Math.hypot(dx,dy);e.ct-=dt;e.d=dx>0?1:-1;e.x+=e.d*e.v*1.300*dt;e.by+=clamp(dy,-1,1)*50*dt;if(l<130)for(const o of ents)if(o.s==a.s&&Math.abs(o.x-e.x)<150&&Math.abs(o.y-e.y)<90){o.d=o.x>e.x?1:-1;o.run=.5}if(l<230)e.mo='chase';if(e.ct<0){e.ch=null;e.cd=rnd(3,7)}}
+  else if((e.cd-=dt)<0){let b=null,bl=520;for(const o of ents)if(o.s.id=='ayu'){const l=Math.hypot(o.x-e.x,o.y-e.y);if(l<bl){bl=l;b=o}}e.ch=b;e.ct=6;e.cd=2}}}
+const moveEnt=(e,dt,t)=>{const s=e.s;if(behave(e,dt,t))return;if(e.fix){if(s.k=='place')e.y=0;return}
+ e.run=Math.max(0,e.run-dt);e.x+=e.d*e.v*dt*(e.run?5:1)*(calm?.5:1);if(e.x<s.x[0]){e.x=s.x[0];e.d=1}if(e.x>s.x[1]){e.x=s.x[1];e.d=-1}
+ if(s.k=='swim')e.y=Math.min(e.by+sin(t*.7+e.p)*9,floor(e.x)-s.w*.2-6);
+ if(s.k=='crawl')e.y=floor(e.x)-s.w*.14-2;if(s.k=='bottom'){e.v=0;e.y=floor(e.x)-s.w*.18}
+ if(s.k=='fly'){e.y=e.by+sin(t*.6+e.p)*18;if(s.id=='oowashi'){const q=cyc(e,t,.05);if(q<.32){const h=sin(q/.32*Math.PI);e.y=lerp(e.y,-30,h);if(h>.35)e.mo='hunt';e.fish=q>.16}}}if(s.k=='ship')e.y=wave(e.x,t)*.4;
+ if(s.k=='float'){const c=(t*.09+e.p)%1;const deep=s.dive&&c>.72?sin((c-.72)/.28*Math.PI)*(s.dive>1?170:85):0;if(deep)e.was=1;else if(e.was){e.was=0;if(MO[s.id]&&rnd()<.75)e.mt=6}e.y=deep?Math.min(deep,floor(e.x)-14):wave(e.x,t)-1}};
+
+// ---- palettes
+const SKY=[['#f7c9a8','#fbe9c9','#cfe6e6'],['#2f9fd0','#8fd0e4','#e2f3ee'],['#47508c','#e0785a','#ffd08a'],['#081433','#142a56','#2f4f7a']];
+const SEAW=[['#63b5ac','#1d7f88','#0c4c60','#062433'],['#4fc0b4','#14889a','#0a4f6b','#052338'],['#c98a68','#2f7480','#0f4458','#062232'],['#1f4a70','#0f3558','#08223f','#030f22']];
+const HILL=[['#a9c4b4','#7fa77c'],['#8fbcc0','#4f9068'],['#b7a3a0','#a8683e'],['#b6c8d4','#7e98a0']];
+const cv=$('view'),c=cv.getContext('2d'),mc=$('map'),m=mc.getContext('2d');let vw=1,vh=1,dpr=1,zoom=1,T=0;
+const fit=()=>{const r=cv.getBoundingClientRect();dpr=Math.min(2,devicePixelRatio||1);vw=r.width;vh=r.height;cv.width=vw*dpr;cv.height=vh*dpr;zoom=clamp(Math.min(vw/880,vh/560),.62,1.700)*(tele?1.700:1);const q=mc.getBoundingClientRect();mc.width=q.width*dpr;mc.height=q.height*dpr;clampCam()};
+const clampCam=()=>{const hw=vw/zoom/2,hh=vh/zoom/2;cam.x=clamp(cam.x,Math.min(hw,W/2),Math.max(W-hw,W/2));cam.y=clamp(cam.y,TOP+hh,BOT-hh)};
+const toW=(x,y)=>[(x-vw/2)/zoom+cam.x,(y-vh/2)/zoom+cam.y],toS=(x,y)=>[(x-cam.x)*zoom+vw/2,(y-cam.y)*zoom+vh/2];
+const ridge=(k,base,amp,seed,col,x0,x1,snow)=>{const off=cam.x*(1-k);c.fillStyle=col;c.beginPath();c.moveTo(x0,4);const h=x=>{const u=x-off;return base+amp*(sin(u*.0021+seed)*.6+sin(u*.0057+seed*2)*.3+sin(u*.017+seed)*.08)};for(let x=x0;x<=x1+12;x+=12)c.lineTo(x,-h(x));c.lineTo(x1+12,4);c.fill();
+ if(snow){c.fillStyle='#fff';c.beginPath();let on=0;for(let x=x0;x<=x1+12;x+=12){const q=h(x),l=snow+sin((x-off)*.09)*9;if(q>l){if(!on){c.moveTo(x,-l);on=1}c.lineTo(x,-q)}}for(let x=x1+12;x>=x0;x-=12){const q=h(x),l=snow+sin((x-off)*.09)*9;if(q>l)c.lineTo(x,-l)}c.fill()}};
+function world(t){const[x0,y0]=toW(0,0),[x1,y1]=toW(vw,vh);
+ if(y0<10){const s=SKY[tim],g=c.createLinearGradient(0,-480,0,0);g.addColorStop(0,s[0]);g.addColorStop(.65,s[1]);g.addColorStop(1,s[2]);R(c,g,x0,y0,x1-x0,-y0+4);
+  if(tim==3&&wx){}else if(tim==3){for(let i=0;i<70;i++)E(c,'#ffffffbb',x0+hash(i)*(x1-x0),-500+hash(i+99)*330,.6+hash(i*7)*1.200);E(c,'#fff3c4',cam.x+200,-300,26);E(c,'#0b1a3c',cam.x+190,-307,23)}
+  else if(!wx){const sy=[-150,-370,-90][tim];E(c,'#ffffff33',cam.x+190,sy,58);E(c,tim==2?'#ffe1a0':'#fffbe2',cam.x+190,sy,34)}
+  if(tim<3)for(let i=0;i<9;i++){const x=((i*760+t*5-cam.x*.35)%5400+5400)%5400-900+cam.x-1200,y=-330+hash(i)*150;c.fillStyle=tim==2?'#ffd9b8aa':'#ffffffcc';c.beginPath();c.ellipse(x,y,70,13,0,0,TAU);c.ellipse(x-18,y-12,32,18,0,0,TAU);c.ellipse(x+20,y-9,26,13,0,0,TAU);c.fill()}
+  const h=tim==3?['#1c365c','#12294a']:HILL[sea];ridge(.25,128,88,1.300,h[0],x0,x1,sea==3?150:0);ridge(.45,58,36,4,h[1],x0,x1,sea==3?74:0);
+  for(let x=Math.floor(x0/26)*26;x<x1+26;x+=26){const a=hash(x);if(a>.35){const k=tim==3?'#0d2140':sea==0&&a>.75?'#f3b7c4':sea==2&&a>.6?'#c4552f':sea==3?'#6d7f78':'#3f7a52';E(c,k,x,-3,13+a*9,8+a*12)}else if(x<2300||x>5900){R(c,tim==3?'#1b2f4e':'#eef0ea',x-6,-15-a*50,13,20+a*50);for(let j=0;j<a*8;j++)R(c,win(),x-3,-12-a*50+j*6,6,2.500)}}
+  if(x1>2550&&x0<3050){P2(2800,['#4d8a55','#35704a'])}}
+ if(y1>0){const s=SEAW[tim],g=c.createLinearGradient(0,0,0,1500);g.addColorStop(0,s[0]);g.addColorStop(.12,s[1]);g.addColorStop(.5,s[2]);g.addColorStop(1,s[3]);R(c,g,x0,Math.max(-1,y0),x1-x0,y1-Math.max(-1,y0)+2);
+  if(tim<3&&y0<420)for(let i=-1;i<9;i++){const x=Math.floor(x0/190)*190+i*190+sin(t*.25+i)*20,w=26+hash(Math.floor(x0/190)+i)*46,k=c.createLinearGradient(0,0,0,430);k.addColorStop(0,'#ffffff26');k.addColorStop(1,'#ffffff00');c.fillStyle=k;c.beginPath();c.moveTo(x,0);c.lineTo(x+w,0);c.lineTo(x+w-90,430);c.lineTo(x-150,430);c.fill()}}}
+const P2=(x,k)=>{c.save();c.translate(x,0);c.scale(4.600,3.400);if(wx==3&&tim<3)k=['#dfe8e8','#b9cbc8'];P(c,tim==3?'#152f42':k[0],'M-48 2Q-42 -12 -28 -16Q-16 -34 2 -24Q14 -30 26 -16Q42 -12 48 2Z');P(c,tim==3?'#1b3a4c':k[1],'M-48 2Q-30 -12 -8 -6Q18 -14 48 2Z');for(let i=0;i<9;i++){R(c,'#f1ebdc',-26+i*5,-4,3.400,4.500);P(c,'#5c6668',`M${-27+i*5} -3.600l2.700 -2.500l2.700 2.500z`)}c.restore()};
+function bed(t){const[x0]=toW(0,0),[x1,y1]=toW(vw,vh);const g=c.createLinearGradient(0,60,0,1500);g.addColorStop(0,tim==3?'#5d6a62':'#d3b982');g.addColorStop(.25,tim==3?'#41535a':'#8f8a68');g.addColorStop(1,'#2c3b42');
+ for(let x=Math.floor(x0/34)*34;x<x1+34;x+=34){const a=hash(x+.5),y=floor(x);if(y>45&&y<430&&a>.45){const h=22+a*42;c.strokeStyle=a>.75?'#3c8a56':'#2f7360';c.lineWidth=3;for(let j=-1;j<2;j++){c.beginPath();c.moveTo(x+j*5,y+6);c.quadraticCurveTo(x+j*8,y-h*.5,x+j*8+sin(t+x+j)*9,y-h+j*6);c.stroke()}}}
+ c.fillStyle=g;c.beginPath();c.moveTo(x0,y1+9);for(let x=x0;x<=x1+10;x+=10)c.lineTo(x,floor(x));c.lineTo(x1+10,y1+9);c.fill();
+ for(let x=Math.floor(x0/23)*23;x<x1+30;x+=23){const a=hash(x),y=floor(x);if(a>.62){const r=4+(a-.62)*(x>3400&&x<5600?70:26);E(c,y>500?'#40525a':'#8c8468',x,y+r*.3,r*1.300,r);E(c,'#ffffff1c',x-r*.3,y-r*.15,r*.7,r*.4)}}}
+function weather(t){const[x0,y0]=toW(0,0),[x1]=toW(vw,vh);if(y0>4||!wx)return;const w=x1-x0;
+ if(wx==1){R(c,tim==3?'#0a142855':'#4a5f6c66',x0,y0,w,-y0);c.strokeStyle='#e6f3f7aa';c.lineWidth=1.500;c.beginPath();for(let i=0;i<(calm?40:120);i++){const y=((hash(i)*560+(calm?0:t*620))%560)-560,x=x0+((hash(i+300)*w-(calm?0:t*70)-cam.x*.2)%w+w)%w;if(y>-22)continue;c.moveTo(x,y);c.lineTo(x-3,y+22)}c.stroke();c.strokeStyle='#ffffffaa';for(let i=0;i<26;i++){const q=(t*1.200+hash(i))%1,x=x0+hash(i+Math.floor(t*1.200+hash(i))*31)*w;c.globalAlpha=1-q;c.beginPath();c.ellipse(x,3,q*15,q*4,0,0,TAU);c.stroke()}c.globalAlpha=1}
+ if(wx==2){const k=tim==3?'120,145,170':tim==2?'240,215,195':'238,245,244',g=c.createLinearGradient(0,-420,0,6);g.addColorStop(0,`rgba(${k},.25)`);g.addColorStop(.75,`rgba(${k},.72)`);g.addColorStop(1,`rgba(${k},.5)`);R(c,g,x0,y0,w,6-y0);for(let i=0;i<7;i++){const x=x0-300+((i*330+t*(calm?0:9)-cam.x*.5)%(w+600)+w+600)%(w+600);E(c,`rgba(${k},.3)`,x,-30-hash(i)*130,230,20)}}
+ if(wx==3)R(c,tim==3?'#24385055':'#d3dee399',x0,y0,w,-y0)}
+function surface(t){for(const e of ents)if(e.spw){c.fillStyle='#ffffffcc';for(let i=0;i<11;i++){const q=(t*1.500+hash(i+e.p))%1,a=(hash(i*3+e.p)-.5);c.beginPath();c.arc(e.x+a*e.s.w*(.5+q),-sin(q*Math.PI)*(20+hash(i)*22),2.500*(1-q*.5),0,TAU);c.fill()}}const[x0]=toW(0,0),[x1]=toW(vw,0);c.fillStyle=SEAW[tim][0]+'99';c.beginPath();c.moveTo(x0,16);for(let x=x0;x<=x1+8;x+=8)c.lineTo(x,wave(x,t));c.lineTo(x1+8,16);c.fill();c.strokeStyle='#ffffffcc';c.lineWidth=2;c.beginPath();for(let x=x0;x<=x1+8;x+=8)c.lineTo(x,wave(x,t));c.stroke()}
+const drawEnt=(g,e,t)=>{const s=e.s,k=s.w/100;g.save();g.translate(e.x,e.y);g.scale(k*e.d,k);if(e.run&&s.k=='swim')g.rotate(sin(t*20)*.04);if(s.dive&&e.y>14)g.rotate(.35);if(e.a!==undefined)g.rotate(e.a);s.d(g,t+e.p,e.d,e);g.restore()};
+
+// ---- microscope
+let scope=null;const FR=300;
+function sample(){const y=clamp(cam.y,0,floor(cam.x)),pool=S.filter(s=>s.cat==3&&s.s.includes(sea)&&cam.x>=s.x[0]&&cam.x<=s.x[1]);const list=[];pool.forEach(s=>{for(let i=0;i<s.q;i++)if(rnd()<.6)list.push(s)});const unseen=pool.filter(s=>!rec[s.id]);if(unseen.length)list.push(unseen[Math.floor(rnd(unseen.length))]);if(!list.length)list.push(...pool.slice(0,3));
+ list.sort(()=>rnd()-.5);const pick=[...new Set([...list.filter(s=>!rec[s.id]).slice(0,4),...list])].slice(0,7);scope={m:Math.round(meters(y)),e:[]};
+ pick.forEach((s,i)=>{const a=i*TAU/pick.length+rnd(.4),r=i==0&&pick.length>5?20:rnd(150,200);scope.e.push({s,x:cos(a)*r,y:sin(a)*r,d:rnd()<.5?1:-1,p:rnd(9),a:rnd(TAU),vx:rnd(-9,9),vy:rnd(-9,9),spin:rnd(-.12,.12),run:0,mo:s.id=='leptodora'&&rnd()<.6?'catch':0})});
+ msg(`${SEA[sea]}・水深${scope.m}mの水を顕微鏡で観察中`);tone(520,0,.2);tone(390,.09,.25)}
+const sz=()=>Math.min(vw/2-10,vh/2-8)/FR*(vh>vw*1.100?1:1);
+function drawScope(t,dt){const k=sz();c.fillStyle='#062e38';c.fillRect(0,0,vw,vh);c.save();c.translate(vw/2,vh/2+(vh>vw?20:0));c.scale(k,k);E(c,'#0f1c20',0,0,FR+12);const g=c.createRadialGradient(0,0,40,0,0,FR);g.addColorStop(0,'#fbfff0');g.addColorStop(.75,'#dff0dc');g.addColorStop(1,'#9fc4bd');E(c,g,0,0,FR);c.beginPath();c.arc(0,0,FR,0,TAU);c.clip();
+ for(let i=0;i<60;i++)E(c,'#6b8f6a55',((hash(i)*640+t*5*(hash(i+5)-.5))%640+640)%640-320,hash(i+40)*600-300,1+hash(i+9)*2.500);
+ let shown=0;for(const e of scope.e){if(!(hold&&hold.e==e)){const q=e.run>0?6:1;e.run-=dt;e.x+=e.vx*dt*q;e.y+=e.vy*dt*q;e.a+=e.spin*dt;const r=Math.hypot(e.x,e.y);if(r>225){e.vx=-e.x/r*Math.abs(rnd(5,10));e.vy=-e.y/r*Math.abs(rnd(5,10));e.x*=224/r;e.y*=224/r}}drawEnt(c,e,t);const nw=!rec[e.s.id],mm=e.mo&&!rec[e.s.id]?.m;if(mm||nw&&++shown<=3)mark(c,e.x,e.y-e.s.w*.5-12,1/k,mm)}
+ L(c,'#0c2c3344',1/k,-FR,0,FR,0);L(c,'#0c2c3344',1/k,0,-FR,0,FR);c.restore()}
+const mark=(g,x,y,q,mm)=>{const k=mm?'#ffd766':'#d3322a';if(mm)q*=1.300+(calm?0:sin(T*6)*.12);g.save();g.translate(x,y);g.scale(q,q);E(g,k,0,0,10);g.beginPath();g.fillStyle=k;g.moveTo(-5,7);g.lineTo(0,15);g.lineTo(5,7);g.fill();g.fillStyle=mm?'#0c2c33':'#fff';g.font='900 14px "Zen Maru Gothic",sans-serif';g.textAlign='center';g.fillText(mm?'!':'?',0,5);g.restore()};
+
+// ---- shooting: hold, then release when the shrinking ring meets the fixed ring
+let hold=null,flash=0,keyAim=false;const ringAt=h=>1.350+.65*cos((T-h.t)*(h.e.s.hard?3.300:2.500));
+const scr=e=>scope?[vw/2+e.x*sz(),vh/2+(vh>vw?20:0)+e.y*sz()]:toS(e.x,e.y+e.s.box[1]*e.s.w/100);
+const rad=e=>clamp(e.s.w*(scope?sz():zoom)*.55,24,Math.min(vw,vh)*.26);
+function pick(px,py,far){let best=null,bd=1e9;for(const e of scope?scope.e:ents){const[x,y]=scr(e),z=(scope?sz():zoom)*e.s.w/100,rx=Math.max(26,z*50+8),ry=Math.max(26,z*e.s.box[0]*.45+6),q=Math.hypot((px-x)/rx,(py-y)/ry);if(!far&&q>1)continue;if(far&&(x<0||y<0||x>vw||y>vh))continue;const d=(far?Math.hypot(px-x,py-y)/100:q)+(e.s.k=='place'?3:e.s.k=='ship'?1.500:e.s.k=='reed'||e.s.k=='weed'?1:0)-(rec[e.s.id]?0:.5);if(d<bd){bd=d;best=e}}return best}
+function shoot(){const h=hold;hold=null;if(!h)return;if(T-h.t<.16){msg('長押ししてピントを合わせよう',2000);return}msg('',0);const r=Math.abs(ringAt(h)-1),st=r<(gear(2)?.16:.11)?3:r<.25?2:r<.48?1:0,e=h.e,s=e.s;flash=calm?0:1;tone(1500,0,.05,.05,'square');tone(900,.06,.05,.04,'square');
+ if(!st){e.run=1.500;msg('ピンぼけ。長押しして、動く輪が白い輪に重なったら離そう');return}
+ const old=rec[s.id],isNew=!old;const q0=$('quest').textContent,p0=points(),mm=!!(e.mo&&MO[s.id]),newM=mm&&!old?.m;rec[s.id]={b:Math.max(st,old?.b||0),n:(old?.n||0)+1,m:old?.m||(mm?1:0)};
+ let dn='';daily().forEach((q,i)=>{if(!day.d[i]&&q.id==s.id&&(q.sea===undefined||q.sea==sea&&q.tim==tim)&&(!q.m||mm)){day.d[i]=1;stamps++;dn='今日の依頼を達成!'}});const up=GEAR.find(g=>p0<g[0]&&points()>=g[0]);save();hud();if(up||dn)setTimeout(()=>{msg(up?`新しい道具「${up[1]}」を手に入れた!`:dn,4500);[523,784,1047].forEach((f,i)=>tone(f,i*.1,.4))},2600);if($('quest').textContent!=q0)setTimeout(()=>{msg('依頼を達成!');[523,659,784,1047].forEach((f,i)=>tone(f,i*.1,.4))},900);
+ if(s.id=='michigan')for(const f of[220,277,330])tone(f,.15,1.400,.06,'triangle');else if(isNew||newM)[660,880].forEach((f,i)=>tone(f,.12+i*.1,.35));
+ const[x,y]=scr(e),w=Math.max(rad(e)*3.300,120),p=$('pc').getContext('2d');snap={id:s.id,b:st,m:mm?1:0,x:x-w/2,y:y-w/3,w,h:w/1.500,p};
+ $('pn').textContent=s.n;$('ps').textContent='★'.repeat(st)+'☆'.repeat(3-st);$('pt').textContent=newM?`決定的瞬間!「${MO[s.id][0]}」`:isNew?'図鑑に新しく登録しました':`${rec[s.id].n}回目の観察`;$('photo').hidden=false;$('photo').dataset.id=s.id;clearTimeout(photoT);photoT=setTimeout(()=>$('photo').hidden=true,5000)}
+let snap=null,photoT,full=false;
+// keep the best photo of each species (a moment beats any star count)
+const keep=s=>{const o=PH[s.id];if(o&&o.m*10+o.b>s.m*10+s.b)return;const q=document.createElement('canvas');q.width=390;q.height=260;q.getContext('2d').drawImage($('pc'),0,0,390,260);const pl=scope?`水深${scope.m}m`:PLACES.reduce((a,b)=>Math.abs(b[1]-cam.x)<Math.abs(a[1]-cam.x)?b:a)[0]+'付近';PH[s.id]={u:q.toDataURL('image/jpeg',.8),b:s.b,m:s.m,at:`${SEA[sea]}の${TIM[tim]}・${WX[wx]}・${pl}`};
+ try{localStorage.setItem('biwako-ph:'+s.id,JSON.stringify(PH[s.id]))}catch(e){if(!full)setTimeout(()=>msg('写真を保存できません。ページを閉じるまでは見られます'),1200);full=true}};
+const local=e=>{const r=cv.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]};let drag=null,vel=[0,0];
+cv.addEventListener('pointerdown',e=>{if(e.button)return;cv.setPointerCapture(e.pointerId);keyAim=false;const[x,y]=local(e),q=pick(x,y);vel=[0,0];if(q){hold={e:q,t:T,p:[x,y]}}else if(!scope)drag=[x,y]});
+cv.addEventListener('pointermove',e=>{if(hold?.p&&!scope&&T-hold.t<.3){const a=local(e);if(Math.hypot(a[0]-hold.p[0],a[1]-hold.p[1])>12){drag=hold.p;hold=null}}if(!drag)return;const[x,y]=local(e);vel=[(drag[0]-x)/zoom,(drag[1]-y)/zoom];cam.x+=vel[0];cam.y+=vel[1];clampCam();drag=[x,y]});
+cv.addEventListener('pointerup',()=>{if(hold)shoot();drag=null});cv.addEventListener('pointercancel',()=>{hold=null;drag=null});cv.addEventListener('contextmenu',e=>e.preventDefault());
+cv.addEventListener('wheel',e=>{e.preventDefault();if(scope)return;const k=e.deltaMode?18:1;if(e.shiftKey)cam.x+=(e.deltaY||e.deltaX)*k;else{cam.x+=e.deltaX*k;cam.y+=e.deltaY*k}clampCam()},{passive:false});
+const keys={};addEventListener('keydown',e=>{if($('dlg').open)return;if(e.key.startsWith('Arrow')){keys[e.key]=1;keyAim=true;e.preventDefault()}if(e.key==' '&&(document.activeElement==cv||document.activeElement==document.body)){e.preventDefault();keyAim=true;if(!hold&&!e.repeat){const q=pick(vw/2,vh/2,1);if(q)hold={e:q,t:T}}}if(e.key=='Escape'&&scope)leave()});
+addEventListener('keyup',e=>{delete keys[e.key];if(e.key==' '&&hold)shoot()});addEventListener('blur',()=>{for(const k in keys)delete keys[k];hold=null});
+
+// ---- map
+function drawMap(){const w=mc.width/dpr,h=mc.height/dpr,sy=h*.36,k=(h-sy-4)/1500;m.setTransform(dpr,0,0,dpr,0,0);R(m,'#cfe9ea',0,0,w,h);const g=m.createLinearGradient(0,sy,0,h);g.addColorStop(0,'#3fb0ab');g.addColorStop(1,'#0b5a72');R(m,g,0,sy,w,h);m.fillStyle='#a98f5f';m.beginPath();m.moveTo(0,h);for(let x=0;x<=w;x+=3)m.lineTo(x,sy+Math.max(0,floor(x/w*W))*k);m.lineTo(w,h);m.fill();
+ m.font='700 13px "Zen Maru Gothic",sans-serif';m.fillStyle='#0c2c33';for(const[a,x]of PLACES){const t=w<420&&a=='琵琶湖大橋'?'大橋':a, q=m.measureText(t).width/2;m.textAlign='center';m.fillText(t,clamp(x/W*w,q+5,w-q-5),15)}
+ const vx=(cam.x-vw/zoom/2)/W*w,ww=vw/zoom/W*w,vy=cam.y<0?sy+cam.y*.02:sy+cam.y*k;m.strokeStyle='#fff';m.lineWidth=2;m.fillStyle='#ffffff55';m.beginPath();m.rect(Math.max(1,vx),sy-2,Math.min(ww,w-2),h-sy);m.fill();m.stroke();E(m,'#fff',clamp(cam.x/W*w,6,w-6),clamp(vy,sy,h-7),6);E(m,'#d3322a',clamp(cam.x/W*w,6,w-6),clamp(vy,sy,h-7),4)}
+const jump=e=>{const r=mc.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*W,y=(e.clientY-r.top)/r.height;if(scope)leave();cam.x=x;cam.y=y<.45?40:clamp((y-.36)/.64*1500,40,floor(x)-60);vel=[0,0];clampCam()};
+mc.addEventListener('pointerdown',e=>{mc.setPointerCapture(e.pointerId);jump(e)});mc.addEventListener('pointermove',e=>{if(e.buttons)jump(e)});
+
+// ---- frame
+let last=0;function frame(now){requestAnimationFrame(frame);const dt=Math.min(.05,(now-last)/1000);last=now;if($('dlg').open||document.hidden)return;T+=dt;const t=T;
+ if(!scope){const v=430*dt;if(keys.ArrowLeft)cam.x-=v;if(keys.ArrowRight)cam.x+=v;if(keys.ArrowUp)cam.y-=v;if(keys.ArrowDown)cam.y+=v;if(!drag&&!calm){cam.x+=vel[0];cam.y+=vel[1];vel[0]*=.92;vel[1]*=.92}if(hold&&hold.e.s.w<250){cam.x+=(hold.e.x-cam.x)*dt*.8;cam.y+=(hold.e.y-cam.y)*dt*.8}clampCam()}
+ c.setTransform(dpr,0,0,dpr,0,0);
+ if(scope)drawScope(t,dt);else{c.save();c.translate(vw/2,vh/2);c.scale(zoom,zoom);c.translate(-cam.x,-cam.y);world(t);const hw=vw/zoom/2,hh=vh/zoom/2,vis=[];
+  for(const e of ents){if(!(hold&&hold.e==e)||e.s.k=='ship')moveEnt(e,dt,t);if(Math.abs(e.x-cam.x)<hw+e.s.w*.7&&Math.abs(e.y-cam.y)<hh+e.s.w*.8)vis.push(e)}
+  const lay=(...k)=>vis.filter(e=>k.includes(e.s.k)).forEach(e=>drawEnt(c,e,t));lay('sky');lay('place');bed(t);lay('weed','reed','bottom','ship','swim','crawl');
+  for(let i=0;i<40;i++){const x=cam.x-hw+((hash(i)*hw*2+t*4-cam.x*.2)%(hw*2)+hw*2)%(hw*2),y=cam.y-hh+((hash(i+60)*hh*2+t*3-cam.y*.2)%(hh*2)+hh*2)%(hh*2);if(y>8&&y<floor(x))E(c,'#ffffff38',x,y,1.300)}
+  lay('float','wade','perch','fly');surface(t);
+  weather(t);if(wx==3&&!calm)for(let i=0;i<90;i++){const y=-520+((hash(i)*520+t*26)%520);E(c,'#ffffffdd',cam.x-hw+((hash(i+7)*hw*2+sin(t+i)*20)%(hw*2)),y,2)}
+  c.restore();
+  const dark=Math.max(tim==3?.5:0,clamp((cam.y-450)/900,0,.62));if(dark){const g=c.createRadialGradient(vw/2,vh/2,Math.min(vw,vh)*.2,vw/2,vh/2,Math.max(vw,vh)*.62);g.addColorStop(0,`rgba(2,12,30,${dark*.12})`);g.addColorStop(1,`rgba(2,12,30,${dark*1.300})`);c.fillStyle=g;c.fillRect(0,0,vw,vh)}
+  const near={},hot={};for(const e of vis){const i=e.s.id,mm=e.mo&&!rec[i]?.m,o=mm?hot:near;if(!mm&&rec[i])continue;const q=Math.hypot(e.x-cam.x,e.y-cam.y);if(!o[i]||q<o[i][0])o[i]=[q,e]}
+  if(!snap){const tag=(e,mm)=>{const[x,y]=scr(e);mark(c,x,Math.max(y-e.s.box[0]*e.s.w/200*zoom-14,16),1,mm)};Object.values(near).filter(a=>!hot[a[1].s.id]).sort((a,b)=>a[0]-b[0]).slice(0,vw<500?2:3).forEach(a=>tag(a[1]));Object.values(hot).forEach(a=>tag(a[1],1));
+   if(gear(0)){let b=null,bl=1e9;for(const e of ents)if(!rec[e.s.id]&&!vis.includes(e)){const l=Math.hypot(e.x-cam.x,e.y-cam.y);if(l<bl){bl=l;b=e}}if(b){const a=Math.atan2(b.y-cam.y,b.x-cam.x),k=Math.min((vw/2-26)/Math.abs(cos(a)||1e-6),(vh/2-60)/Math.abs(sin(a)||1e-6));c.save();c.translate(vw/2+cos(a)*k,vh/2+sin(a)*k);c.rotate(a);P(c,'#0c2c3399','M20 0L-10 -17L-4 0L-10 17Z');P(c,'#ffd766','M16 0L-7 -13L-2 0L-7 13Z');c.restore()}}}
+  sound(t,vis);
+  const y=cam.y,lab=(()=>{const pl=PLACES.reduce((a,b)=>Math.abs(b[1]-cam.x)<Math.abs(a[1]-cam.x)?b:a)[0];return pl+'付近 '+(y>=0?`水深 ${Math.round(meters(Math.min(y,floor(cam.x))))}m`:'水面の上')})();
+  if(!snap&&$('msg').textContent==''&&$('photo').hidden){c.font='700 15px "Zen Maru Gothic",sans-serif';const w=c.measureText(lab).width+24;c.fillStyle='#083f4bcc';c.beginPath();c.roundRect(vw/2-w/2,vh-42,w,30,15);c.fill();c.fillStyle='#fff';c.textAlign='center';c.fillText(lab,vw/2,vh-21.500)}}
+ if(snap){const s=snap;snap=null;R(s.p,'#0d5562',0,0,540,360);const fx=clamp(s.x,0,Math.max(0,vw-s.w)),fy=clamp(s.y,0,Math.max(0,vh-s.h));s.p.drawImage(cv,fx*dpr,fy*dpr,s.w*dpr,s.h*dpr,0,0,540,360);keep(s)}
+ if(hold){const e=hold.e,[x,y]=scr(e),r=rad(e),f=ringAt(hold),ok=Math.abs(f-1)<(gear(2)?.16:.11);c.strokeStyle='#0c2c3366';c.lineWidth=7;c.beginPath();c.arc(x,y,r,0,TAU);c.stroke();c.strokeStyle='#fff';c.lineWidth=4;c.beginPath();c.arc(x,y,r,0,TAU);c.stroke();c.strokeStyle=ok?'#ffd766':'#d3322a';c.lineWidth=ok?8:4;c.beginPath();c.arc(x,y,r*f,0,TAU);c.stroke();
+  const nm=rec[e.s.id]?e.s.n:'これは……?';c.font='900 17px "Zen Maru Gothic",sans-serif';const w=c.measureText(nm).width+22,ty=y-r*1.150-34>70?y-r*1.150-34:y+r*1.150+6;c.fillStyle='#0c2c33';c.beginPath();c.roundRect(x-w/2,ty,w,30,15);c.fill();c.fillStyle='#fff';c.textAlign='center';c.fillText(nm,x,ty+21)}
+ else if(keyAim){const q=pick(vw/2,vh/2,1);if(q){const[x,y]=scr(q),r=rad(q);c.strokeStyle='#fff';c.lineWidth=3;for(let i=0;i<4;i++){c.beginPath();c.arc(x,y,r,i*TAU/4+.5,i*TAU/4+1.070);c.stroke()}}}
+ if(flash>0){c.fillStyle=`rgba(255,255,255,${flash*.6})`;c.fillRect(0,0,vw,vh);flash-=dt*4}
+ drawMap()}
+
+// ---- book
+const icon=(el,s,seen,big)=>{const two=big&&seen&&s.pair;const w=480,h=320;el.width=w;el.height=h;const g=el.getContext('2d');const bg=s.cat==3?['#f4fbe9','#cfe5d4']:s.cat==0||s.cat==4?['#a9dbe6','#e6f4ef']:['#3fa9ab','#0f5d74'];R(g,seen?G(g,0,h,...bg):'#b9d3d3',0,0,w,h);const o=document.createElement('canvas');o.width=w;o.height=h;const q=o.getContext('2d'),k=Math.min(w*.76/108,h*.82/s.box[0])*(two?.54:1);
+ if(seen&&(s.cat==0&&!['fly','perch','wade'].includes(s.k)||s.cat==4))R(g,'#3fa9ab',0,h/2-s.box[1]*k,w,h);q.translate(w/2,h/2-s.box[1]*k);q.scale(k,k);if(two){q.translate(-66,0);s.d(q,.9,1,{f:1});q.translate(122,0)}s.d(q,s.k=='fly'?(s.id=='oowashi'?.6:.25):.6,1);if(!seen){q.setTransform(1,0,0,1,0,0);q.globalCompositeOperation='source-atop';R(q,'#5f8488',0,0,w,h)}g.drawImage(o,0,0)};
+let tab=0;const star=b=>'★'.repeat(b)+'☆'.repeat(3-b),gold=i=>PH[i].m&&PH[i].b==3&&gear(3)?' gold':'';$('quest').onclick=()=>{tab=6;book()};const when=s=>(s.s==A?'一年中':[...s.s].sort().map(i=>SEA[i]).join('・'))+(s.t&&s.t!=A?'の'+[...s.t].map(i=>TIM[i]).join('・'):'');
+function book(id){const d=$('dlg');if(!d.open)d.showModal();$('ds').textContent=`${RANK.filter(r=>n()>=r[0]).pop()[1]} / ${n()}種を記録 / 瞬間 ${moments()}/${Object.keys(MO).length} / ${points()}ポイント`;
+ $('tabs').innerHTML=[...CAT.map((k,i)=>`${k} ${n(s=>s.cat==i)}/${S.filter(s=>s.cat==i).length}`),`アルバム ${Object.keys(PH).length}`,'依頼と道具'].map((k,i)=>`<button id="tab${i}" aria-pressed="${i==tab}">${k}</button>`).join('');[...$('tabs').children].forEach((b,i)=>b.onclick=()=>{tab=i;book();$('tab'+i).focus()});
+ const s=id&&by[id];$('note').hidden=!!s||tab!=6;$('grid').hidden=!!s||tab==6;$('grid').className=tab==5?'alb':'';$('det').hidden=!s;$('foot').hidden=!!s;$('foot').style.display=s?'none':'';$('body').scrollTop=0;
+ if(s){const r=rec[s.id];$('det').innerHTML=`<canvas role="img" aria-label="${r?s.n:'未発見の影'}"></canvas><div>${r?`<div>${s.tag.map(t=>`<span class="tag${/固有種|めずらしい/.test(t)?' r':''}">${t}</span>`).join('')}</div><h3>${s.n}</h3><i>${s.sc}</i><p>${s.f}</p><p><span class="stars">${'★'.repeat(r.b)+'☆'.repeat(3-r.b)}</span><br>これまでに${r.n}回観察</p>${MO[s.id]?`<p><b>決定的瞬間</b> ${r.m?'「'+MO[s.id][0]+'」を撮影ずみ':'まだ撮れていません。'+MO[s.id][1]}</p>`:''}`:`<h3>まだ見ぬ姿</h3><p>図鑑に記録がありません。手がかりをもとに、さがしてみましょう。</p>`}<p><b>出会える時期</b> ${when(s)}<br><b>手がかり</b> ${s.h}</p><button id="back">一覧にもどる</button></div>${PH[s.id]?`<div class="pol${gold(s.id)}"><img alt="撮影した${s.n}" src="${PH[s.id].u}"><b>ベストショット ${star(PH[s.id].b)}</b><small>${PH[s.id].at}</small></div>`:''}`;icon($('det').querySelector('canvas'),s,r,1);$('back').onclick=()=>{book();document.querySelector(`#grid [data-id=${s.id}]`)?.focus()}}
+ else if(tab==5){const l=S.filter(s=>PH[s.id]);$('grid').innerHTML=l.map(s=>`<button class="pol${gold(s.id)}" data-id="${s.id}"><img alt="" src="${PH[s.id].u}"><b>${PH[s.id].m?MO[s.id][0]:s.n}</b><small>${PH[s.id].m?s.n+' / ':''}${star(PH[s.id].b)}</small><small>${PH[s.id].at}</small></button>`).join('')||'<p id="empty">まだ写真がありません。撮影すると、種ごとにいちばん良い1枚がここに残ります。</p>';$('grid').querySelectorAll('button').forEach((b,i)=>b.onclick=()=>{book(l[i].id);$('back').focus()})}
+ else if(tab==6){const q=QUEST.find(q=>!q[1]()),d=daily();$('note').innerHTML=`<section><h3>今日の依頼</h3><ul>${d.map((x,i)=>`<li${day.d[i]?' class="ok"':''}>${day.d[i]?'達成: ':''}${x.x}</li>`).join('')}</ul><p>日付が変わると新しくなります。1つにつき3ポイント。これまでに${stamps}個達成。</p><h3>つづきの依頼</h3><p>${q?q[0]:'すべて達成しました'}</p></section><section><h3>観察の道具</h3><ul>${GEAR.map((g,i)=>`<li><b>${g[1]}</b> <span class="${gear(i)?'ok':''}">${gear(i)?'入手ずみ':'あと'+(g[0]-points())+'ポイント'}</span><small>${g[2]}</small></li>`).join('')}</ul><p>★1つで1ポイント、決定的瞬間は2ポイント。</p></section><section><h3>決定的瞬間</h3><ul>${Object.keys(MO).map(i=>`<li><b>${rec[i]?by[i].n:'???'}</b> ${rec[i]?.m?`<span class="ok">${MO[i][0]}</span>`:`<small>${MO[i][1]}</small>`}</li>`).join('')}</ul></section>`}
+ else{const l=S.filter(s=>s.cat==tab);$('grid').innerHTML=l.map(s=>{const r=rec[s.id];return`<button data-id="${s.id}"><canvas></canvas>${r?`${s.n}<small class="stars">${'★'.repeat(r.b)+'☆'.repeat(3-r.b)}</small>`:`???<small>${s.h}</small>`}</button>`}).join('');[...$('grid').children].forEach((b,i)=>{icon(b.firstChild,l[i],rec[l[i].id]);b.onclick=()=>{book(l[i].id);$('back').focus()}})}}
+$('book').onclick=()=>{if(tab==6)tab=0;book()};$('dc').onclick=()=>$('dlg').close();$('photo').onclick=()=>{const s=by[$('photo').dataset.id];tab=s.cat;$('photo').hidden=true;book(s.id)};
+let sure=0;$('wipe').onclick=()=>{if(!sure){sure=1;$('wipe').textContent='本当に消す(元にもどせません)';setTimeout(()=>{sure=0;$('wipe').textContent='記録をすべて消す'},4000);return}sure=0;$('wipe').textContent='記録をすべて消す';rec={};day={k:0,d:[0,0,0]};stamps=0;tele=false;for(const i in PH){delete PH[i];try{localStorage.removeItem('biwako-ph:'+i)}catch(e){}}save();hud();fit();book()};
+// ---- controls
+const leave=()=>{scope=null;hold=null;$('wt').textContent='採水する'};
+$('water').onclick=()=>{if(scope)return leave();hold=null;sample();$('wt').textContent='湖にもどる';cv.focus({preventScroll:true})};
+const sky=()=>sea==3?[0,2,3]:[0,2,1];$('wx').onclick=()=>{const l=sky(),o=wx;wx=l[(l.indexOf(wx)+1)%3];bow=o==1&&wx==0&&tim<3?1:0;hold=null;spawn();hud();if(!scope)msg(bow?'雨があがった。空を見てみよう':'天気が'+WX[wx]+'になりました',2600)};
+$('tele').onclick=()=>{tele=!tele;hud();fit()};
+const again=()=>{bow=0;if(!sky().includes(wx))wx=0;spawn();hud();if(scope){hold=null;sample()}else msg(`${SEA[sea]}の${TIM[tim]}になりました`,1800)};
+$('sea').innerHTML=SEA.map((s,i)=>`<button id="sea${i}">${s}</button>`).join('');$('tim').innerHTML=TIM.map((s,i)=>`<button id="tim${i}">${s}</button>`).join('');
+[...$('sea').children].forEach((b,i)=>b.onclick=()=>{sea=i;again()});[...$('tim').children].forEach((b,i)=>b.onclick=()=>{tim=i;again()});
+$('snd').onclick=()=>{mute=!mute;save();hud()};
+const start=d=>{if(d&&d.cam){cam=d.cam;sea=d.sea;tim=d.tim;if(d.rec)rec=d.rec;if(d.day)day=d.day;stamps=d.stamps||stamps;wx=d.wx||0}const ro=new ResizeObserver(fit);ro.observe($('stage'));fit();spawn();hud();if(!n())msg('気になるものを長押しし、動く輪が白い輪に重なったら離して撮影。なぞると移動',9000);requestAnimationFrame(frame)};
+window.claude?.hot?.snapshot?.(()=>({cam,sea,tim,rec,day,stamps,wx}));
+if(window.claude?.hot?.ready)window.claude.hot.ready(start);else start(window.claude?.hot?.data);
+}
+</script></body></html>
